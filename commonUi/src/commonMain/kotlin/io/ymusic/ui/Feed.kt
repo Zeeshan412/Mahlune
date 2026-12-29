@@ -830,7 +830,8 @@ private fun FeedSections(
     val removedFocus = remember(pager) { RemovedItemFocus() }
     SideEffect { removedFocus.successorOn(state)?.let(moreFocus::reveal) }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val layoutWidth = railStableWidth(maxWidth)
+        // An upright tablet shows the grid its full width has room for, not the list left by an open side bar.
+        val layoutWidth = if (phoneLook && maxWidth < 840.dp) maxWidth else railStableWidth(maxWidth)
         val metrics = gridMetricsFor(layoutWidth)
         val layout = feedLayoutFor(layoutWidth)
         val columns = if (layout != FeedLayout.Grid) 1 else gridColumnsFor(layoutWidth)

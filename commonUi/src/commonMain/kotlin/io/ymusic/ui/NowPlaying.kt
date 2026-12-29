@@ -31,6 +31,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -534,11 +535,11 @@ fun NowPlayingScreen(
             val landscape = wide && maxWidth >= SideBySideMinWidth
             val toggleFullscreen = { fullscreen = !fullscreen }
             val toggleQueue = { queueShown = !queueShown }
-            if (musicStage && !wide) {
-                MusicNowPlaying(graph, coordinator, close)
+            if (musicStage) {
+                MusicNowPlaying(graph, coordinator, close, wide = landscape, tall = maxHeight >= WideStageArtMinHeight)
                 return@BoxWithConstraints
             }
-            Box(if (musicStage) Modifier.statusBarsPadding() else Modifier) { when {
+            Box { when {
                 landscape && queueShown -> LandscapeNowPlaying(
                     graph,
                     coordinator,
@@ -952,15 +953,21 @@ private enum class StagePage { Cover, Lyrics, Queue }
 /** While lyrics play the controls leave after this long without a touch. */
 private const val CONTROLS_STAY_MS = 5_000L
 
-/** Portrait Now Playing without a picture: the cover edge to edge, its lyrics or the queue, over the controls. */
+/** From this height a sideways window keeps the cover over the controls while lyrics or the queue show beside them. */
+private val WideStageArtMinHeight = 600.dp
+
+/**
+ * Now Playing without a picture: the cover edge to edge, its lyrics or the queue, over the controls. [wide] (a phone or
+ * tablet on its side) puts them next to each other instead; [tall] has room for the cover over the controls too.
+ */
 @Composable
-private fun MusicNowPlaying(graph: AppGraph, coordinator: PlaybackCoordinator, onClose: () -> Unit) {
+private fun MusicNowPlaying(graph: AppGraph, coordinator: PlaybackCoordinator, onClose: () -> Unit, wide: Boolean, tall: Boolean) {
     val player = coordinator.player
     val queue by player.queue.collectAsStateWithLifecycle()
     val status by player.status.collectAsStateWithLifecycle()
     val current = queue.currentItem
     var page by rememberSaveable { mutableStateOf(StagePage.Cover) }
-    val hero = animateFloatAsState(if (page == StagePage.Cover) 1f else 0f, tween(420))
+    val hero = animateFloatAsState(if (page == StagePage.Cover && !wide) 1f else 0f, tween(420))
     SideEffect { VideoOverlayNative.armed = false }
     val lyrics = graph.lyrics
     var touches by remember { mutableIntStateOf(0) }
@@ -971,6 +978,31 @@ private fun MusicNowPlaying(graph: AppGraph, coordinator: PlaybackCoordinator, o
         if (lyricsPlay) {
             delay(CONTROLS_STAY_MS)
             controlsShown = false
+        }
+    }
+    val pageOf: @Composable (StagePage) -> Unit = { shown ->
+        when (shown) {
+            StagePage.Cover -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                BufferingIndicator(status, size = 44.dp)
+                status.error?.let { PlaybackFailure(graph, it, overlayVisible = false) }
+            }
+            StagePage.Lyrics -> if (lyrics != null) {
+                val progress by player.progress.collectAsStateWithLifecycle()
+                val state = rememberLyrics(lyrics, current, artistText(current, status), progress.durationMs)
+                val plays = status.showsPause() && (state as? LyricsState.Found)?.lyrics?.timed == true
+                DisposableEffect(plays) {
+                    lyricsPlay = plays
+                    onDispose { lyricsPlay = false }
+                }
+                val uriHandler = LocalUriHandler.current
+                LyricsPane(
+                    state,
+                    player,
+                    onSeek = { coordinator.transport.seekTo(it) },
+                    onSearchWeb = { current?.let { uriHandler.openUri(lyricsSearchUrl(it)) } },
+                )
+            }
+            StagePage.Queue -> StageQueue(coordinator)
         }
     }
     AlbumArtStage(player, graph.playerSurface, current?.displayThumbnailUrl, Modifier.fillMaxSize(), hero = { hero.value }) { art ->
@@ -984,6 +1016,10 @@ private fun MusicNowPlaying(graph: AppGraph, coordinator: PlaybackCoordinator, o
                     },
             ) {
                 Grabber(onClose)
+                if (wide) {
+                    WideStage(graph, coordinator, page, { page = if (page == it) StagePage.Cover else it }, tall, art, Modifier.weight(1f), pageOf)
+                    return@Column
+                }
                 AnimatedContent(
                     page,
                     Modifier.weight(1f).fillMaxWidth(),
@@ -991,29 +1027,7 @@ private fun MusicNowPlaying(graph: AppGraph, coordinator: PlaybackCoordinator, o
                 ) { shown ->
                     Column(Modifier.fillMaxSize()) {
                         if (shown != StagePage.Cover) StageHeader(coordinator, art) { page = StagePage.Cover }
-                        when (shown) {
-                            StagePage.Cover -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                BufferingIndicator(status, size = 44.dp)
-                                status.error?.let { PlaybackFailure(graph, it, overlayVisible = false) }
-                            }
-                            StagePage.Lyrics -> if (lyrics != null) {
-                                val progress by player.progress.collectAsStateWithLifecycle()
-                                val state = rememberLyrics(lyrics, current, artistText(current, status), progress.durationMs)
-                                val plays = status.showsPause() && (state as? LyricsState.Found)?.lyrics?.timed == true
-                                DisposableEffect(plays) {
-                                    lyricsPlay = plays
-                                    onDispose { lyricsPlay = false }
-                                }
-                                val uriHandler = LocalUriHandler.current
-                                LyricsPane(
-                                    state,
-                                    player,
-                                    onSeek = { coordinator.transport.seekTo(it) },
-                                    onSearchWeb = { current?.let { uriHandler.openUri(lyricsSearchUrl(it)) } },
-                                )
-                            }
-                            StagePage.Queue -> StageQueue(coordinator)
-                        }
+                        pageOf(shown)
                     }
                 }
                 AnimatedVisibility(
@@ -1027,6 +1041,46 @@ private fun MusicNowPlaying(graph: AppGraph, coordinator: PlaybackCoordinator, o
                     }
                 }
             }
+        }
+    }
+}
+
+/** The sideways player: the cover beside the controls, or the controls beside the lyrics or the queue. */
+@Composable
+private fun WideStage(
+    graph: AppGraph,
+    coordinator: PlaybackCoordinator,
+    page: StagePage,
+    onPage: (StagePage) -> Unit,
+    tall: Boolean,
+    art: @Composable (Modifier) -> Unit,
+    modifier: Modifier,
+    pageOf: @Composable (StagePage) -> Unit,
+) {
+    val controls = @Composable {
+        Column(Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+            StageTitle(coordinator)
+            StageControls(graph, coordinator, page, onPage)
+        }
+    }
+    val side = Modifier.fillMaxHeight()
+    Row(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        if (page == StagePage.Cover) {
+            Box(side.weight(1f).padding(12.dp), contentAlignment = Alignment.Center) {
+                art(Modifier.widthIn(max = 520.dp).aspectRatio(1f))
+                pageOf(page)
+            }
+            Box(side.weight(1.1f), contentAlignment = Alignment.Center) { controls() }
+        } else {
+            Column(side.weight(1f), Arrangement.Center, Alignment.CenterHorizontally) {
+                if (tall) {
+                    Box(Modifier.weight(1f, fill = false).padding(12.dp), contentAlignment = Alignment.Center) {
+                        art(Modifier.widthIn(max = 420.dp).aspectRatio(1f))
+                    }
+                }
+                controls()
+            }
+            Box(side.weight(1.1f)) { pageOf(page) }
         }
     }
 }

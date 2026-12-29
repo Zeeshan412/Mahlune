@@ -54,7 +54,7 @@ internal sealed interface LinkResolution {
 }
 
 internal suspend fun resolveIncomingLink(graph: AppGraph, url: String, log: Logger?): LinkResolution = try {
-    LinkResolution.Resolved(graph.engines.resolveLink(url, log))
+    LinkResolution.Resolved(graph.engines.resolveLink(fromShareLink(url), log))
 } catch (c: CancellationException) {
     throw c
 } catch (e: Exception) {

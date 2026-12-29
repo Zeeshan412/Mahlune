@@ -552,7 +552,7 @@ private fun ColumnScope.RailSections(
                     if (expanded) {
                         DrawerItem(section, active, focus, RailExpandedIconStart) { rail.onSelect(section) }
                     } else {
-                        RailIconItem(section.icon, stringResource(section.label), active, focus) { rail.onSelect(section) }
+                        RailIconItem(sectionIcon(section), sectionTitle(section), active, focus) { rail.onSelect(section) }
                     }
                     val playOnTv = rail.playOnTv
                     if (playOnTv != null && section == playOnTvAfter) {

@@ -1559,6 +1559,8 @@ private fun AppRoot(
                                                         compact = barsCompact,
                                                         // Only the tabs go: the player keeps its picture mounted.
                                                         showTabs = !keyboardOpen(),
+                                                        oneRow = layoutHeight < 480.dp && shellWidth > layoutHeight &&
+                                                            coordinator.player.queue.collectAsStateWithLifecycle().value.currentItem != null,
                                                         onSelect = { selected ->
                                                             // The open tab again: back to its first page.
                                                             if (selected == section) {

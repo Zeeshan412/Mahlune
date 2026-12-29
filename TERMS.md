@@ -36,6 +36,7 @@ statistics.
 | The song's title, artist and length, to find its lyrics | [LRCLIB](https://lrclib.net) | No |
 | The video's ID, to skip sponsored parts | SponsorBlock | Yes: Settings → Playback → SponsorBlock |
 | A check for a newer version | GitHub | No |
+| Opening a shared Mahlune link: the page is on GitHub, and gets the song's name and cover from YouTube | GitHub and YouTube | Don't open the link |
 
 Each of them also sees your IP address, as any website does.
 

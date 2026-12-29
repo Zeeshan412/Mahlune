@@ -272,6 +272,11 @@ private fun HeaderLink(text: String, highlighted: Boolean = false, onClick: () -
     )
 }
 
+internal fun sectionIcon(section: AppSection): ImageVector = if (phoneLook && section == AppSection.YtMusic) Icons.Outlined.Home else section.icon
+
+@Composable
+internal fun sectionTitle(section: AppSection): String = stringResource(if (phoneLook) phoneTitle(section) else section.label)
+
 @Composable
 internal fun DrawerItem(
     section: AppSection,
@@ -279,7 +284,7 @@ internal fun DrawerItem(
     focusRequester: FocusRequester? = null,
     iconStart: Dp = DrawerIconStart,
     onClick: () -> Unit,
-) = DrawerRow(if (phoneLook && section == AppSection.YtMusic) Icons.Outlined.Home else section.icon, stringResource(if (phoneLook) phoneTitle(section) else section.label), active, focusRequester, iconStart, onClick, brandMark = section == AppSection.Ymix)
+) = DrawerRow(sectionIcon(section), sectionTitle(section), active, focusRequester, iconStart, onClick, brandMark = section == AppSection.Ymix)
 
 /** The section "Play on TV" is listed under: ymix, or the last of ymix's group where ymix is not listed. */
 internal fun playOnTvAnchor(listed: List<AppSection>): AppSection? =

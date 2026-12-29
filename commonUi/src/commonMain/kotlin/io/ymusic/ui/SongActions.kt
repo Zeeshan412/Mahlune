@@ -39,18 +39,33 @@ internal val LocalShareYoutube = compositionLocalOf<((kind: String, id: String) 
 /** The app-wide [SongActions], for screens that need more than a menu's request (e.g. a follow-up after a delete). */
 internal val LocalSongActions = compositionLocalOf<SongActions?> { null }
 
-/** The YouTube web link of a video / playlist / channel. A
- *  YouTube Music browse id (an album's MPREb…) has no www page and keeps its music.youtube.com url as is. */
+/** This app's page for shared songs (docs/index.html): shows the song, opens it here or on YouTube, and offers the app. */
+private const val SHARE_PAGE = "https://zeeshan412.github.io/Mahlune/"
+
+/** The [SHARE_PAGE] link of a video / playlist / channel. A YouTube Music browse id (an album's MPREb…) has no page
+ *  there and keeps its music.youtube.com url. */
 internal fun youtubeShareLink(kind: String, id: String): String? {
     if (kind == YtFeedItem.KIND_PLAYLIST && (id.startsWith("MPRE") || id.startsWith("FE"))) {
         return "https://music.youtube.com/browse/$id"
     }
     return when (kind) {
-        YtFeedItem.KIND_VIDEO -> "watch?v=$id"
-        YtFeedItem.KIND_PLAYLIST -> "playlist?list=${id.removePrefix("VL")}"
-        YtFeedItem.KIND_CHANNEL -> id.takeIf { it.startsWith("UC") }?.let { "channel/$it" }
+        YtFeedItem.KIND_VIDEO -> "?v=$id"
+        YtFeedItem.KIND_PLAYLIST -> "?list=${id.removePrefix("VL")}"
+        YtFeedItem.KIND_CHANNEL -> id.takeIf { it.startsWith("UC") }?.let { "?channel=$it" }
         else -> null
-    }?.let { "https://www.youtube.com/$it" }
+    }?.let { SHARE_PAGE + it }
+}
+
+/** A link [youtubeShareLink] made, as the YouTube address it stands for; any other [url] as it is. */
+internal fun fromShareLink(url: String): String {
+    if (!url.startsWith(SHARE_PAGE, ignoreCase = true)) return url
+    val query = url.substring(SHARE_PAGE.length).removePrefix("?")
+    return "https://www.youtube.com/" + when {
+        query.startsWith("v=") -> "watch?$query"
+        query.startsWith("list=") -> "playlist?$query"
+        query.startsWith("channel=") -> "channel/" + query.removePrefix("channel=").substringBefore('&')
+        else -> return url
+    }
 }
 
 /**
