@@ -35,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -67,8 +66,6 @@ import io.mahlune.ui.resources.playlist_add_to
 import io.mahlune.ui.resources.playlist_added
 import io.mahlune.ui.resources.playlist_check_all
 import io.mahlune.ui.resources.playlist_check_not_downloaded
-import io.mahlune.ui.resources.playlist_create_confirm
-import io.mahlune.ui.resources.playlist_create_title
 import io.mahlune.ui.resources.playlist_download_action
 import io.mahlune.ui.resources.playlist_download_title
 import io.mahlune.ui.resources.playlist_index_prefix
@@ -76,8 +73,6 @@ import io.mahlune.ui.resources.playlist_index_prefix_hint
 import io.mahlune.ui.resources.playlist_load_more
 import io.mahlune.ui.resources.playlist_options
 import io.mahlune.ui.resources.playlist_select_library
-import io.mahlune.ui.resources.playlist_target_create
-import io.mahlune.ui.resources.playlist_target_none
 import io.mahlune.ui.resources.playlist_uncheck_all
 import io.mahlune.ui.resources.playlist_uncheck_downloaded
 import io.mahlune.ui.resources.playlist_videos_loaded
@@ -338,35 +333,11 @@ private fun OptionsCard(
         }
         val store = libraryStore
         if (store != null) {
-            var reload by remember { mutableStateOf(0) }
-            var creating by remember { mutableStateOf(false) }
-            val playlists by produceState(emptyList<Playlist>(), store, reload) { value = store.playlists() }
-            val none = stringResource(Res.string.playlist_target_none)
+            val choices = downloadPlaylistChoices(store, session.targetPlaylist, session.title) { session.targetPlaylist = it }
             OptionLine(
                 stringResource(Res.string.playlist_add_to),
                 session.targetPlaylist?.name ?: stringResource(Res.string.playlist_select_library),
-            ) { close ->
-                ChoiceMenuItems(
-                    listOf(
-                        Choice(none, session.targetPlaylist == null) { session.targetPlaylist = null },
-                        Choice(stringResource(Res.string.playlist_target_create), selected = false) { creating = true },
-                    ) + playlists.map { pl -> Choice(pl.name, pl.id == session.targetPlaylist?.id) { session.targetPlaylist = pl } },
-                    close,
-                )
-            }
-            if (creating) {
-                PlaylistNameDialog(
-                    title = stringResource(Res.string.playlist_create_title),
-                    confirmLabel = stringResource(Res.string.playlist_create_confirm),
-                    initial = session.title,
-                    existingNames = playlists.map { it.name },
-                    onDismiss = { creating = false },
-                    onConfirm = { name ->
-                        session.targetPlaylist = store.createPlaylist(name)
-                        reload++
-                    },
-                )
-            }
+            ) { close -> ChoiceMenuItems(choices, close) }
         }
     }
 }

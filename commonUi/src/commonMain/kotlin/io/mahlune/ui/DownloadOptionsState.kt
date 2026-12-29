@@ -18,6 +18,7 @@ import io.mahlune.download.DownloadService
 import io.mahlune.download.LiveVideoException
 import io.mahlune.download.VideoOption
 import io.mahlune.dynamicengine.yt.YtFeedItem
+import io.mahlune.mediastore.model.Playlist
 import io.mahlune.settings.SettingsStore
 import io.mahlune.ui.resources.Res
 import io.mahlune.ui.resources.download_size_gb
@@ -51,6 +52,9 @@ internal class DownloadOptionsState(
 ) {
     /** Also keep these picks as the Quick download preset. */
     var saveAsQuick by mutableStateOf(false)
+
+    /** The offline playlist this download joins; null = none. */
+    var playlist by mutableStateOf<Playlist?>(null)
 
     var options by mutableStateOf<DownloadOptions?>(null)
         private set

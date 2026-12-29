@@ -22,6 +22,7 @@ import io.mahlune.ui.resources.download_added
 import io.mahlune.ui.strings.stringResource
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import projectcommon.error.runSuspendCatching
 
 /**
  * Opens the download-format picker for a video. Provided app-wide by [DownloadDialogHost] (null when the
@@ -91,14 +92,26 @@ internal fun DownloadDialogHost(graph: AppGraph, pending: YtFeedItem?, onDismiss
     LaunchedEffect(state) { state.load(log) }
     val locationName = rememberDownloadLocationName(graph)
     val added = stringResource(Res.string.download_added)
-    val start = {
-        if (state.saveAsQuick) {
-            val preset = state.quickPreset()
-            scope.launch { graph.saveQuickDownload(preset) }
+    var starting by remember(video.id) { mutableStateOf(false) }
+    val start: () -> Unit = {
+        if (!starting) {
+            starting = true
+            if (state.saveAsQuick) {
+                val preset = state.quickPreset()
+                scope.launch { graph.saveQuickDownload(preset) }
+            }
+            downloads.enqueue(state.request())
+            // Closing ends the scope, so the song joins its playlist first.
+            scope.launch {
+                val playlist = state.playlist
+                if (playlist != null) {
+                    runSuspendCatching { graph.mediaStore?.addCodesToPlaylist(playlist.id, listOf(video.id)) }
+                        .onFailure { log?.fork("downloads")?.captureError(it, "not added to the playlist") }
+                }
+                snackbar(added)
+                onDismiss()
+            }
         }
-        downloads.enqueue(state.request())
-        snackbar(added)
-        onDismiss()
     }
     val alreadyDownloaded = video.id in LocalAvailableOffline.current
     var confirming by remember(video.id) { mutableStateOf(false) }
@@ -114,9 +127,9 @@ internal fun DownloadDialogHost(graph: AppGraph, pending: YtFeedItem?, onDismiss
     }
     val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
     if (window.width < DIALOG_MIN_WINDOW_WIDTH || window.height < DIALOG_MIN_WINDOW_HEIGHT) {
-        DownloadSheet(state, locationName, onPickLocation, onRetry, onSignIn, onDownload, onDismiss)
+        DownloadSheet(state, graph.mediaStore, locationName, onPickLocation, onRetry, onSignIn, onDownload, onDismiss)
     } else {
-        DownloadDialogDesktop(state, locationName, onPickLocation, onRetry, onSignIn, onDownload, onDismiss)
+        DownloadDialogDesktop(state, graph.mediaStore, locationName, onPickLocation, onRetry, onSignIn, onDownload, onDismiss)
     }
     if (confirming) RedownloadDialog(video.title, onConfirm = start, onDismiss = { confirming = false })
 }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HighQuality
@@ -58,6 +59,7 @@ import io.mahlune.download.DownloadFileNames
 import io.mahlune.download.DownloadFormat
 import io.mahlune.download.DownloadKind
 import io.mahlune.download.captionsAsLyrics
+import io.mahlune.mediastore.BetterMediaStore
 import io.mahlune.ui.resources.Res
 import io.mahlune.ui.resources.dialog_cancel
 import io.mahlune.ui.resources.download_action
@@ -77,12 +79,15 @@ import io.mahlune.ui.resources.download_save_to
 import io.mahlune.ui.resources.download_subtitles
 import io.mahlune.ui.resources.download_title
 import io.mahlune.ui.resources.download_video
+import io.mahlune.ui.resources.playlist_add_to
+import io.mahlune.ui.resources.playlist_target_none
 import io.mahlune.ui.strings.stringResource
 
 /** Design D: the download options as a two-pane dialog (desktop). */
 @Composable
 internal fun DownloadDialogDesktop(
     state: DownloadOptionsState,
+    library: BetterMediaStore?,
     locationName: String?,
     onPickLocation: () -> Unit,
     onRetry: () -> Unit,
@@ -128,6 +133,14 @@ internal fun DownloadDialogDesktop(
                     )
                     else -> {
                         TrackRows(state)
+                        if (library != null) {
+                            TrackRow(Icons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.playlist_add_to)) {
+                                val choices = downloadPlaylistChoices(library, state.playlist, newName = "") { state.playlist = it }
+                                DropdownField(state.playlist?.name ?: stringResource(Res.string.playlist_target_none)) { close ->
+                                    ChoiceMenuItems(choices, close)
+                                }
+                            }
+                        }
                         Box(Modifier.padding(top = DesignSpacing.Space8)) { SaveAsQuickCheckbox(state) }
                     }
                 }

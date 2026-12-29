@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
@@ -77,6 +78,7 @@ import io.mahlune.download.DownloadKind
 import io.mahlune.download.Mp3Encoding
 import io.mahlune.download.StillProcessingException
 import io.mahlune.download.captionsAsLyrics
+import io.mahlune.mediastore.BetterMediaStore
 import io.mahlune.ui.resources.Res
 import io.mahlune.ui.resources.dialog_cancel
 import io.mahlune.ui.resources.download_action
@@ -118,6 +120,8 @@ import io.mahlune.ui.resources.error_live_still_processing
 import io.mahlune.ui.resources.playback_retry_later
 import io.mahlune.ui.resources.playback_sign_in_required
 import io.mahlune.ui.resources.playback_unavailable
+import io.mahlune.ui.resources.playlist_add_to
+import io.mahlune.ui.resources.playlist_target_none
 import io.mahlune.ui.resources.retry
 import io.mahlune.ui.resources.signin_button
 import io.mahlune.ui.strings.stringResource
@@ -138,6 +142,7 @@ private const val QUALITY_COLLAPSE_OVER = 6
 @Composable
 internal fun DownloadSheet(
     state: DownloadOptionsState,
+    library: BetterMediaStore?,
     locationName: String?,
     onPickLocation: () -> Unit,
     onRetry: () -> Unit,
@@ -206,6 +211,14 @@ internal fun DownloadSheet(
                             locationName ?: stringResource(Res.string.download_location_not_set),
                             onClick = onPickLocation,
                         )
+                        if (library != null) {
+                            DropdownOptionRow(
+                                Icons.AutoMirrored.Outlined.PlaylistAdd,
+                                stringResource(Res.string.playlist_add_to),
+                                state.playlist?.name ?: stringResource(Res.string.playlist_target_none),
+                                downloadPlaylistChoices(library, state.playlist, newName = "") { state.playlist = it },
+                            )
+                        }
                     }
                 }
             }
