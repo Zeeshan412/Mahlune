@@ -656,6 +656,10 @@
     <string name="redownload_title">Already downloaded</string>
     <string name="redownload_message">“%1$s” is already in your Library. Download it again as a new file?</string>
     <string name="redownload_confirm">Download again</string>
+    <string name="redownload_same_format">You already have “%1$s” in %2$s.</string>
+    <string name="redownload_other_format">You have “%1$s” in %2$s. Download it in %3$s too?</string>
+    <string name="redownload_other_confirm">Download %1$s</string>
+    <string name="download_already_running">Already downloading</string>
     <string name="playlist_skip_downloaded">Skip downloaded</string>
     <string name="playlist_download_all">Download all</string>
     <plurals name="playlist_redownload_message">

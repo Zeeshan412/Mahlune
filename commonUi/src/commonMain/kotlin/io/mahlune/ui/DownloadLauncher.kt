@@ -19,6 +19,7 @@ import io.mahlune.settings.AppSettings
 import io.mahlune.settings.flow
 import io.mahlune.ui.resources.Res
 import io.mahlune.ui.resources.download_added
+import io.mahlune.ui.resources.download_already_running
 import io.mahlune.ui.strings.stringResource
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -93,6 +94,7 @@ internal fun DownloadDialogHost(graph: AppGraph, pending: YtFeedItem?, onDismiss
     LaunchedEffect(state) { state.load(log) }
     val locationName = rememberDownloadLocationName(graph)
     val added = stringResource(Res.string.download_added)
+    val running = stringResource(Res.string.download_already_running)
     var starting by remember(video.id) { mutableStateOf(false) }
     val start: () -> Unit = {
         if (!starting) {
@@ -101,16 +103,16 @@ internal fun DownloadDialogHost(graph: AppGraph, pending: YtFeedItem?, onDismiss
                 val preset = state.quickPreset()
                 scope.launch { graph.saveQuickDownload(preset) }
             }
-            downloads.enqueue(state.request())
             // Closing ends the scope, so the song joins its playlist first.
             scope.launch {
+                val isNew = downloads.enqueueOnce(state.request())
                 val playlist = state.playlist
                 val joined = playlist?.let {
                     runSuspendCatching { graph.mediaStore?.addTelling(it, listOf(video.id)) }
                         .onFailure { error -> log?.fork("downloads")?.captureError(error, "not added to the playlist") }
                         .getOrNull()
                 }
-                downloadMessage(listOfNotNull(added, joined).joinToString(" · "))
+                downloadMessage(listOfNotNull(if (isNew) added else running, joined).joinToString(" · "))
                 onDismiss()
             }
         }
@@ -133,5 +135,18 @@ internal fun DownloadDialogHost(graph: AppGraph, pending: YtFeedItem?, onDismiss
     } else {
         DownloadDialogDesktop(state, graph.mediaStore, locationName, onPickLocation, onRetry, onSignIn, onDownload, onDismiss)
     }
-    if (confirming) RedownloadDialog(video.title, onConfirm = start, onDismiss = { confirming = false })
+    if (confirming) {
+        RedownloadDialog(
+            store = graph.mediaStore,
+            videoId = video.id,
+            title = video.title,
+            format = state.format,
+            onPlay = { song ->
+                graph.playback.playLocalSingle(song)
+                onDismiss()
+            },
+            onConfirm = start,
+            onDismiss = { confirming = false },
+        )
+    }
 }

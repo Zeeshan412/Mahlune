@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -134,9 +135,54 @@ class DownloadService(
         return withContext(Dispatchers.Default) { DownloadOptions.parse(json, ffmpegAvailable) }
     }
 
+    private val enqueueOnceLock = Mutex()
+
+    /**
+     * [enqueue], unless the same file is already on its way: then nothing is added, a paused one carries
+     * on, and this returns false. A failed task doesn't count.
+     */
+    suspend fun enqueueOnce(request: DownloadRequest): Boolean = scope.async {
+        try {
+            initIfNotYet()
+            enqueueOnceLock.withLock {
+                val pending = store.all().firstOrNull { (it.state.isActive || it.state == DownloadState.PAUSED) && it.isFor(request) }
+                if (pending == null) {
+                    add(newTask(request))
+                } else if (pending.state == DownloadState.PAUSED) {
+                    resume(pending.id)
+                }
+                pending == null
+            }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Throwable) {
+            commandFailed(null, e)
+            true
+        }
+    }.await()
+
+    private fun DownloadTask.isFor(request: DownloadRequest): Boolean =
+        videoId == request.videoId && format == request.format && audioTrackId == request.audioTrackId &&
+            (format.kind == DownloadKind.AUDIO || requestedHeight == request.requestedHeight)
+
     fun enqueue(request: DownloadRequest): String {
+        val task = newTask(request)
+        command(null) {
+            initIfNotYet()
+            add(task)
+        }
+        return task.id
+    }
+
+    private suspend fun add(task: DownloadTask) {
+        store.upsert(task)
+        _changes.emit(DownloadChange.Added(task))
+        fillSlots()
+    }
+
+    private fun newTask(request: DownloadRequest): DownloadTask {
         val id = "${now()}-${request.videoId}-${Random.nextInt(1_000_000)}"
-        val task = DownloadTask(
+        return DownloadTask(
             id = id,
             videoId = request.videoId,
             title = request.title,
@@ -158,13 +204,6 @@ class DownloadService(
             createdAt = now(),
             updatedAt = now(),
         )
-        command(null) {
-            initIfNotYet()
-            store.upsert(task)
-            _changes.emit(DownloadChange.Added(task))
-            fillSlots()
-        }
-        return id
     }
 
     /** Pause one task and free its slot; the next queued task takes it (the queue keeps flowing). */

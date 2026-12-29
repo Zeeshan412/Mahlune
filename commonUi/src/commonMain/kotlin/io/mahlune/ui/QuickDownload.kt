@@ -18,6 +18,7 @@ import io.mahlune.dynamicengine.yt.YtFeedItem
 import io.mahlune.dynamicengine.yt.YtLinkTarget
 import io.mahlune.ui.resources.Res
 import io.mahlune.ui.resources.download_added
+import io.mahlune.ui.resources.download_already_running
 import io.mahlune.ui.resources.link_unsupported
 import io.mahlune.ui.strings.getString
 import io.mahlune.ui.strings.stringResource
@@ -134,16 +135,27 @@ internal fun QuickDownloadHost(graph: AppGraph, pending: YtFeedItem?, format: Do
     val downloadMessage = LocalDownloadMessage.current
     val scans = LocalScanController.current
     val added = stringResource(Res.string.download_added)
+    val running = stringResource(Res.string.download_already_running)
     val alreadyDownloaded = video.id in LocalAvailableOffline.current
     var confirmed by remember(video.id) { mutableStateOf(false) }
     if (alreadyDownloaded && !confirmed) {
-        RedownloadDialog(video.title, onConfirm = { confirmed = true }, onDismiss = onDone)
+        RedownloadDialog(
+            store = graph.mediaStore,
+            videoId = video.id,
+            title = video.title,
+            format = preset.format,
+            onPlay = { song ->
+                graph.playback.playLocalSingle(song)
+                onDone()
+            },
+            onConfirm = { confirmed = true },
+            onDismiss = onDone,
+        )
         return
     }
     LaunchedEffect(video) {
         if (!needsDownloadFolderPick(graph) || pickDownloadFolder(graph, snackbar, scans)) {
-            downloads.enqueue(preset.request(video))
-            downloadMessage(added)
+            downloadMessage(if (downloads.enqueueOnce(preset.request(video))) added else running)
         }
         onDone()
     }
@@ -163,6 +175,9 @@ internal suspend fun needsDownloadFolderPick(graph: AppGraph): Boolean =
 /** What [quickDownloadLink] did with a link. */
 sealed interface LinkQuickDownload {
     data object Enqueued : LinkQuickDownload
+
+    /** The same file was already on its way; nothing was added. */
+    data object AlreadyRunning : LinkQuickDownload
 
     /** Only [App] can run this link: it shows a dialog, a picker or a page first. */
     data object NeedsUi : LinkQuickDownload
@@ -202,13 +217,14 @@ private suspend fun enqueueQuickDownload(graph: AppGraph, url: String, action: L
     }
     val video = (target as? YtLinkTarget.Video)?.item ?: return LinkQuickDownload.NeedsUi
     if (graph.mediaStore?.youtubeVideoIds()?.contains(video.id) == true) return LinkQuickDownload.NeedsUi
-    downloads.enqueue(graph.quickDownload.value.withFormat(format).request(video))
-    return LinkQuickDownload.Enqueued
+    val isNew = downloads.enqueueOnce(graph.quickDownload.value.withFormat(format).request(video))
+    return if (isNew) LinkQuickDownload.Enqueued else LinkQuickDownload.AlreadyRunning
 }
 
 /** The line telling the user how [quickDownloadLink] went; null for [LinkQuickDownload.NeedsUi], which App words itself. */
 suspend fun LinkQuickDownload.userMessage(): String? = when (this) {
     LinkQuickDownload.Enqueued -> getString(Res.string.download_added)
+    LinkQuickDownload.AlreadyRunning -> getString(Res.string.download_already_running)
     LinkQuickDownload.Unsupported -> getString(Res.string.link_unsupported)
     is LinkQuickDownload.Failed -> errorText(code).load()
     LinkQuickDownload.NeedsUi -> null

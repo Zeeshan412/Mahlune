@@ -82,7 +82,7 @@ class ShareActivity : ComponentActivity() {
                 return@launch
             }
             outcome.userMessage()?.let { Toast.makeText(app, it, Toast.LENGTH_SHORT).show() }
-            if (outcome == LinkQuickDownload.Enqueued) {
+            if (outcome == LinkQuickDownload.Enqueued || outcome == LinkQuickDownload.AlreadyRunning) {
                 withTimeoutOrNull(FOREGROUND_WAIT_MS) {
                     DownloadForegroundService.foregroundStarts.first { it > startsBefore }
                 }

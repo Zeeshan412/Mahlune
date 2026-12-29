@@ -5,6 +5,8 @@ import kmphttp.create
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -12,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DownloadServiceQueueTest {
@@ -76,6 +79,50 @@ class DownloadServiceQueueTest {
             service.pauseAll()
             withTimeout(5_000) { while (store.all().any { it.state == DownloadState.QUEUED }) delay(20) }
             assertTrue(store.all().all { it.state == DownloadState.PAUSED })
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun a_song_already_on_its_way_is_not_added_twice() = runBlocking {
+        val store = DownloadStore(downloadDatabaseJdbcDriver())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val service = service(store, scope, maxConcurrent = 1)
+        fun request(format: DownloadFormat, height: Int? = null) =
+            DownloadRequest(videoId = "v", title = "t", format = format, requestedHeight = height)
+        try {
+            // Two taps at once: one download.
+            val taps = List(2) { async(Dispatchers.Default) { service.enqueueOnce(request(DownloadFormat.M4A)) } }.awaitAll()
+            assertEquals(1, taps.count { it })
+            assertEquals(1, store.all().size)
+            // Another format, or another picture size, is another file.
+            assertTrue(service.enqueueOnce(request(DownloadFormat.MP3)))
+            assertTrue(service.enqueueOnce(request(DownloadFormat.VIDEO_MP4, 720)))
+            assertTrue(service.enqueueOnce(request(DownloadFormat.VIDEO_MP4, 1080)))
+            assertFalse(service.enqueueOnce(request(DownloadFormat.VIDEO_MP4, 720)))
+            assertEquals(4, store.all().size)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun asking_again_for_a_paused_song_carries_it_on_but_a_finished_or_failed_one_starts_anew() = runBlocking {
+        val store = DownloadStore(downloadDatabaseJdbcDriver())
+        store.upsert(task("paused", DownloadState.PAUSED))
+        store.upsert(task("failed", DownloadState.FAILED))
+        store.upsert(task("done", DownloadState.COMPLETED))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val service = service(store, scope, maxConcurrent = 1)
+        fun request(id: String) = DownloadRequest(videoId = "v$id", title = id, format = DownloadFormat.M4A)
+        try {
+            assertFalse(service.enqueueOnce(request("paused")))
+            withTimeout(5_000) { while (store.get("paused")?.state != DownloadState.PREPARING) delay(20) }
+            assertEquals(3, store.all().size)
+            assertTrue(service.enqueueOnce(request("failed")))
+            assertTrue(service.enqueueOnce(request("done")))
+            assertEquals(5, store.all().size)
         } finally {
             scope.cancel()
         }

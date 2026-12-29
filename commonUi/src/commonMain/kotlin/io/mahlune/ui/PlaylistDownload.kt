@@ -60,6 +60,7 @@ import io.mahlune.ui.resources.a11y_kind_live
 import io.mahlune.ui.resources.a11y_kind_music_video
 import io.mahlune.ui.resources.cd_back
 import io.mahlune.ui.resources.cd_more
+import io.mahlune.ui.resources.download_already_running
 import io.mahlune.ui.resources.download_location_not_set
 import io.mahlune.ui.resources.download_save_to
 import io.mahlune.ui.resources.playlist_add_to
@@ -77,6 +78,7 @@ import io.mahlune.ui.resources.playlist_uncheck_all
 import io.mahlune.ui.resources.playlist_uncheck_downloaded
 import io.mahlune.ui.resources.playlist_videos_loaded
 import io.mahlune.ui.strings.getPluralString
+import io.mahlune.ui.strings.getString
 import io.mahlune.ui.strings.pluralStringResource
 import io.mahlune.ui.strings.stringResource
 import kotlinx.coroutines.launch
@@ -121,14 +123,15 @@ fun PlaylistDownloadScreen(graph: AppGraph, session: PlaylistDownloadSession, on
             val gated = graph.mediaStore != null && graph.libraryFolderPicker != null
             if (gated && !hasUsableDownloadLocation(graph) && !pickDownloadFolder(graph, snackbar, scans)) return@launch
             val positions = videos.withIndex().associate { (index, video) -> video.id to index + 1 }
-            picked.forEach { video ->
+            val added = picked.count { video ->
                 val prefix = if (session.indexPrefix) positions[video.id]?.let { "$it. " }.orEmpty() else ""
-                downloads.enqueue(preset.request(video, prefix))
+                downloads.enqueueOnce(preset.request(video, prefix))
             }
             val target = session.targetPlaylist
             val store = graph.mediaStore
             val joined = if (target != null && store != null) store.addTelling(target, picked.map { it.id }) else null
-            downloadMessage(listOfNotNull(getPluralString(Res.plurals.playlist_added, picked.size, picked.size), joined).joinToString(" · "))
+            val told = if (added > 0) getPluralString(Res.plurals.playlist_added, added, added) else getString(Res.string.download_already_running)
+            downloadMessage(listOfNotNull(told, joined).joinToString(" · "))
             onBack()
         }
     }
