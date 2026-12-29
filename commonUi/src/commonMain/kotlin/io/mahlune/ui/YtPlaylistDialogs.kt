@@ -45,6 +45,7 @@ import io.mahlune.ui.resources.Res
 import io.mahlune.ui.resources.add_to_playlist_new
 import io.mahlune.ui.resources.cd_add_to_playlist
 import io.mahlune.ui.resources.dialog_cancel
+import io.mahlune.ui.resources.playlist_already_in
 import io.mahlune.ui.resources.playlist_create_confirm
 import io.mahlune.ui.resources.playlist_create_title
 import io.mahlune.ui.resources.playlist_name_hint
@@ -54,6 +55,7 @@ import io.mahlune.ui.resources.yt_playlist_from_queue
 import io.mahlune.ui.resources.yt_playlist_privacy_private
 import io.mahlune.ui.resources.yt_playlist_privacy_public
 import io.mahlune.ui.resources.yt_playlist_privacy_unlisted
+import io.mahlune.ui.strings.getString
 import io.mahlune.ui.strings.stringResource
 import kmpcommon.log.Logger
 import kotlinx.coroutines.CancellationException
@@ -167,7 +169,11 @@ private fun AddToYtPlaylistDialog(
                         if (target.containsVideo) DesignColors.InkFaint else DesignColors.Ink,
                         busy = adding == target.playlistId,
                     ) {
-                        if (adding != null || target.containsVideo) return@YtPlaylistRow
+                        if (adding != null) return@YtPlaylistRow
+                        if (target.containsVideo) {
+                            scope.launch { snackbar(getString(Res.string.playlist_already_in, target.title)) }
+                            return@YtPlaylistRow
+                        }
                         adding = target.playlistId
                         scope.launch {
                             try {

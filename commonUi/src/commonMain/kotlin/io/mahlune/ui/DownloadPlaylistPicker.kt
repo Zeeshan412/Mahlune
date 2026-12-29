@@ -9,10 +9,13 @@ import androidx.compose.runtime.setValue
 import io.mahlune.mediastore.BetterMediaStore
 import io.mahlune.mediastore.model.Playlist
 import io.mahlune.ui.resources.Res
+import io.mahlune.ui.resources.playlist_already_in
 import io.mahlune.ui.resources.playlist_create_confirm
 import io.mahlune.ui.resources.playlist_create_title
 import io.mahlune.ui.resources.playlist_target_create
 import io.mahlune.ui.resources.playlist_target_none
+import io.mahlune.ui.resources.yt_playlist_added
+import io.mahlune.ui.strings.getString
 import io.mahlune.ui.strings.stringResource
 
 /**
@@ -47,4 +50,11 @@ internal fun downloadPlaylistChoices(
         Choice(stringResource(Res.string.playlist_target_none), target == null) { onPick(null) },
         Choice(stringResource(Res.string.playlist_target_create), selected = false) { creating = true },
     ) + playlists.map { playlist -> Choice(playlist.name, playlist.id == target?.id) { onPick(playlist) } }
+}
+
+/** Adds the songs of [codes] to [playlist], which holds each once, and returns what to tell the listener. */
+internal suspend fun BetterMediaStore.addTelling(playlist: Playlist, codes: List<String>): String {
+    val before = playlistItems(playlist.id).mapTo(HashSet()) { it.code }
+    addCodesToPlaylist(playlist.id, codes)
+    return getString(if (before.containsAll(codes)) Res.string.playlist_already_in else Res.string.yt_playlist_added, playlist.name)
 }

@@ -60,6 +60,7 @@ internal fun DownloadDialogHost(graph: AppGraph, pending: YtFeedItem?, onDismiss
     val video = pending ?: return
     HoldVideoOverlay(true)
     val snackbar = LocalSnackbar.current
+    val downloadMessage = LocalDownloadMessage.current
     val scans = LocalScanController.current
 
     // Gate: the saved download location must still point at a Library folder. If it's unset — or its
@@ -104,11 +105,12 @@ internal fun DownloadDialogHost(graph: AppGraph, pending: YtFeedItem?, onDismiss
             // Closing ends the scope, so the song joins its playlist first.
             scope.launch {
                 val playlist = state.playlist
-                if (playlist != null) {
-                    runSuspendCatching { graph.mediaStore?.addCodesToPlaylist(playlist.id, listOf(video.id)) }
-                        .onFailure { log?.fork("downloads")?.captureError(it, "not added to the playlist") }
+                val joined = playlist?.let {
+                    runSuspendCatching { graph.mediaStore?.addTelling(it, listOf(video.id)) }
+                        .onFailure { error -> log?.fork("downloads")?.captureError(error, "not added to the playlist") }
+                        .getOrNull()
                 }
-                snackbar(added)
+                downloadMessage(listOfNotNull(added, joined).joinToString(" · "))
                 onDismiss()
             }
         }

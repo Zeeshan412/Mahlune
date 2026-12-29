@@ -131,6 +131,7 @@ internal fun QuickDownloadHost(graph: AppGraph, pending: YtFeedItem?, format: Do
     val saved = graph.quickDownload.collectAsStateWithLifecycle().value
     val preset = saved.withFormat(format)
     val snackbar = LocalSnackbar.current
+    val downloadMessage = LocalDownloadMessage.current
     val scans = LocalScanController.current
     val added = stringResource(Res.string.download_added)
     val alreadyDownloaded = video.id in LocalAvailableOffline.current
@@ -142,7 +143,7 @@ internal fun QuickDownloadHost(graph: AppGraph, pending: YtFeedItem?, format: Do
     LaunchedEffect(video) {
         if (!needsDownloadFolderPick(graph) || pickDownloadFolder(graph, snackbar, scans)) {
             downloads.enqueue(preset.request(video))
-            snackbar(added)
+            downloadMessage(added)
         }
         onDone()
     }

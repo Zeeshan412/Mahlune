@@ -156,6 +156,8 @@
     <string name="menu_add_to_playlist">Add to playlist</string>
     <string name="yt_playlist_sign_in">Sign in to use your YouTube playlists</string>
     <string name="yt_playlist_added">Added to %1$s</string>
+    <!-- Snackbar: the song is in the playlist %1$s from before, so nothing was added -->
+    <string name="playlist_already_in">Already in %1$s</string>
     <string name="yt_playlist_created">Created playlist %1$s</string>
     <string name="yt_playlist_privacy_public">Public</string>
     <string name="yt_playlist_privacy_unlisted">Unlisted</string>

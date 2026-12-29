@@ -40,6 +40,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
@@ -1730,7 +1731,8 @@ private fun DeletePlaylistDialog(name: String, onDismiss: () -> Unit, delete: su
 
 /** The "Add to playlist" picker, in the standard [ElevatedBarDialog] chrome: the user's playlists
  *  plus a "New playlist…" row. Picking a playlist appends [songs] and closes; "New playlist…" swaps to
- *  the name dialog, then creates + appends. [onAdded] runs once they are in a playlist. */
+ *  the name dialog, then creates + appends. A playlist that has all of them is ticked and stays as it is.
+ *  A snackbar says what happened; [onAdded] runs once they are in a playlist. */
 @Composable
 internal fun AddToPlaylistDialog(
     store: BetterMediaStore,
@@ -1740,8 +1742,15 @@ internal fun AddToPlaylistDialog(
 ) {
     val scope = rememberCoroutineScope()
     var lists by remember { mutableStateOf<List<Playlist>?>(null) }
+    var holding by remember { mutableStateOf(emptySet<Long>()) }
     var creating by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { lists = store.playlists() }
+    val snackbar = LocalSnackbar.current
+    val codes = songs.map { it.playlistCode }
+    LaunchedEffect(Unit) {
+        val all = store.playlists()
+        holding = all.filter { list -> store.playlistItems(list.id).mapTo(HashSet()) { it.code }.containsAll(codes) }.mapTo(HashSet()) { it.id }
+        lists = all
+    }
 
     if (creating) {
         PlaylistNameDialog(
@@ -1751,8 +1760,7 @@ internal fun AddToPlaylistDialog(
             existingNames = lists.orEmpty().map { it.name },
             onDismiss = onDismiss,
             onConfirm = { name ->
-                val pl = store.createPlaylist(name)
-                store.addToPlaylist(pl.id, songs)
+                snackbar(store.addTelling(store.createPlaylist(name), codes))
                 onAdded()
             },
         )
@@ -1778,9 +1786,14 @@ internal fun AddToPlaylistDialog(
                     PlaylistPickRow(Icons.Default.Add, stringResource(Res.string.add_to_playlist_new), DesignColors.Accent) { creating = true }
                 }
                 items(loaded, key = { it.id }) { pl ->
-                    PlaylistPickRow(Icons.AutoMirrored.Filled.PlaylistPlay, pl.name, DesignColors.Ink) {
+                    val held = pl.id in holding
+                    PlaylistPickRow(
+                        if (held) Icons.Default.Check else Icons.AutoMirrored.Filled.PlaylistPlay,
+                        pl.name,
+                        if (held) DesignColors.InkFaint else DesignColors.Ink,
+                    ) {
                         scope.launch {
-                            store.addToPlaylist(pl.id, songs)
+                            snackbar(store.addTelling(pl, codes))
                             onAdded()
                             onDismiss()
                         }

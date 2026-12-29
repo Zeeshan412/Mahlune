@@ -111,6 +111,7 @@ fun PlaylistDownloadScreen(graph: AppGraph, session: PlaylistDownloadSession, on
     val languages = rememberYtLanguages(graph)
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
+    val downloadMessage = LocalDownloadMessage.current
     val scans = LocalScanController.current
     val count = videos.count { it.id in session.checked && !it.live }
     var confirming by remember { mutableStateOf<List<YtFeedItem>?>(null) }
@@ -126,8 +127,8 @@ fun PlaylistDownloadScreen(graph: AppGraph, session: PlaylistDownloadSession, on
             }
             val target = session.targetPlaylist
             val store = graph.mediaStore
-            if (target != null && store != null) store.addCodesToPlaylist(target.id, picked.map { it.id })
-            snackbar(getPluralString(Res.plurals.playlist_added, picked.size, picked.size))
+            val joined = if (target != null && store != null) store.addTelling(target, picked.map { it.id }) else null
+            downloadMessage(listOfNotNull(getPluralString(Res.plurals.playlist_added, picked.size, picked.size), joined).joinToString(" · "))
             onBack()
         }
     }

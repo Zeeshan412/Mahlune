@@ -52,15 +52,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarData
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -478,12 +472,18 @@ private fun AppRoot(
         // The page stays drawn under the player until it has slid all the way up.
         var nowPlayingArrived by remember(nowPlayingOpen) { mutableStateOf(!phoneLook) }
         val snackbarHostState = remember { SnackbarHostState() }
-        // Snackbars sit above the mini player, which is drawn deep in the shell.
         var miniHeightPx by remember { mutableIntStateOf(0) }
         val showSnackbar: (String) -> Unit = { message ->
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
-                snackbarHostState.showSnackbar(message)
+                snackbarHostState.showSnackbar(AppMessage(message))
+            }
+        }
+        var downloadsWanted by remember { mutableStateOf(false) }
+        val showDownloadMessage: (String) -> Unit = { message ->
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(AppMessage(message, onTap = { downloadsWanted = true }))
             }
         }
         DisposableEffect(snackbarHostState) {
@@ -926,6 +926,13 @@ private fun AppRoot(
                 else -> onSection(target)
             }
         }
+        LaunchedEffect(downloadsWanted) {
+            if (!downloadsWanted) return@LaunchedEffect
+            downloadsWanted = false
+            graph.pip.nowPlayingOpen.value = false
+            nowPlayingPeeking = false
+            openSection(AppSection.Downloads)
+        }
         if (coffeeNeedsApp) {
             graph.storeBilling?.let { billing ->
                 val app by billing.app.collectAsStateWithLifecycle()
@@ -1255,6 +1262,7 @@ private fun AppRoot(
                             LocalSectionSearch provides sectionSearch,
                             LocalAppBarSlot provides appBarSlot,
                             LocalSnackbar provides showSnackbar,
+                            LocalDownloadMessage provides showDownloadMessage,
                             LocalScanController provides scanController,
                             LocalOpenNavDrawer provides if (railWindow) null else { { scope.launch { drawer.open() } } },
                             LocalDownloadLauncher provides downloadLauncher,
@@ -1605,6 +1613,7 @@ private fun AppRoot(
             }
             CompositionLocalProvider(
                 LocalSnackbar provides showSnackbar,
+                LocalDownloadMessage provides showDownloadMessage,
                 LocalScanController provides scanController,
                 LocalDownloadLauncher provides downloadLauncher,
                 LocalAvailableOffline provides availableOffline,
@@ -1662,27 +1671,12 @@ private fun AppRoot(
                 stationCreator?.let { StationSignInDialog(it) }
                 RemotePlayHost(graph, showSnackbar)
             }
-            // Last, so messages land over everything — the shell, Now Playing — whichever screen is up.
+            // Last, so messages land over everything — the shell, Now Playing — whichever screen is up. At the top,
+            // clear of the tabs and the mini player.
             Box(Modifier.fillMaxSize()) {
-                val snackbarLift = if (nowPlayingOpen) 0.dp else with(LocalDensity.current) { miniHeightPx.toDp() }
-                SnackbarHost(
-                    snackbarHostState,
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = snackbarLift),
-                ) { data -> SwipeableSnackbar(data) }
+                AppMessageHost(snackbarHostState, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
             }
         }
-    }
-}
-
-/** A snackbar the user can swipe away, either direction. */
-@Composable
-private fun SwipeableSnackbar(data: SnackbarData) {
-    key(data) {
-        val swipeState = rememberSwipeToDismissBoxState()
-        LaunchedEffect(swipeState.currentValue) {
-            if (swipeState.currentValue != SwipeToDismissBoxValue.Settled) data.dismiss()
-        }
-        SwipeToDismissBox(swipeState, backgroundContent = {}) { Snackbar(data) }
     }
 }
 

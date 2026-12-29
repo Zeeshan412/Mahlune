@@ -1,6 +1,7 @@
 package io.mahlune.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import io.mahlune.ui.resources.lyrics_title
 import io.mahlune.ui.resources.cd_airplay
 import androidx.compose.ui.unit.TextUnit
@@ -1207,21 +1208,36 @@ private fun StagePageButton(icon: ImageVector, label: String, open: Boolean, onC
     ) { Icon(icon, null, Modifier.size(24.dp), tint = if (open) Color.Black.copy(alpha = 0.7f) else DesignColors.InkMuted) }
 }
 
-/** The playing [stream]'s codec and bitrate between the times; a tap chooses the quality, also the way back to the video. */
+/** The playing [stream]'s codec and bitrate between the times; a pill that opens the choice of quality, also the way back to the video. */
 @Composable
 private fun StreamQuality(player: Player, stream: String?, modifier: Modifier) {
     val choices = qualityChoices(player)
     val label = stream?.substringBefore(" · itag") ?: choices?.label ?: return
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        Text(
-            label,
-            style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.InkSecondary),
-            maxLines = 1,
-            modifier = Modifier.clip(CircleShape)
-                .then(if (choices != null) Modifier.clickable(role = Role.DropdownList) { open = true } else Modifier)
-                .padding(horizontal = 10.dp, vertical = 2.dp),
-        )
+        // The pill is small; the space around it takes the tap too.
+        Box(
+            (if (choices != null) Modifier.clickable(remember { MutableInteractionSource() }, indication = null, role = Role.DropdownList) { open = true } else Modifier)
+                .padding(start = 8.dp, end = 8.dp, top = 8.dp),
+        ) {
+            Row(
+                if (choices != null) {
+                    Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
+                        .border(1.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                        .padding(start = 10.dp, end = 6.dp, top = 3.dp, bottom = 3.dp)
+                } else {
+                    Modifier.padding(vertical = 3.dp)
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    label,
+                    style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (choices != null) DesignColors.InkStrong else DesignColors.InkSecondary),
+                    maxLines = 1,
+                )
+                if (choices != null) Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(14.dp), tint = DesignColors.InkStrong)
+            }
+        }
         if (choices != null) {
             QualityMenu(open, choices.options, choices.selectedId, onSelect = { player.selectVideoQuality(it); open = false }, onDismiss = { open = false })
         }

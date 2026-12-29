@@ -55,6 +55,16 @@ class DownloadPlaylistPickerTest {
     }
 
     @Test
+    fun adding_a_song_again_says_so_and_adds_nothing() = runBlocking {
+        Locale.setDefault(Locale.ENGLISH)
+        val gym = store.createPlaylist("Gym")
+        assertEquals("Added to Gym", store.addTelling(gym, listOf("a")))
+        assertEquals("Already in Gym", store.addTelling(gym, listOf("a")))
+        assertEquals("Added to Gym", store.addTelling(gym, listOf("a", "b")))
+        assertEquals(listOf("a", "b"), store.playlistItems(gym.id).map { it.code })
+    }
+
+    @Test
     fun a_song_shows_up_in_its_playlist_once_its_file_has_landed() = runBlocking {
         val playlist = store.createPlaylist("Gym")
         store.addCodesToPlaylist(playlist.id, listOf("dQw4w9WgXcQ"))
