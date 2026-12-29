@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- A note whose head is a crescent moon. Full-bleed: iOS cuts the rounded square itself. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF5C80"/>
+      <stop offset="0.5" stop-color="#FF2D55"/>
+      <stop offset="1" stop-color="#FF0F3C"/>
+    </linearGradient>
+    <linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="840">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.94"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.74"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <path transform="translate(6,2)" d="M560,710.2 L560,232 Q562,204 592,216 C636,300 782,330 768,484 C764,532 746,562 730,576 C742,474 694,424 612,400 L612,704.7 A190,190 0 1 1 442.3,460.4 A150,150 0 0 0 560,710.2 Z" fill="url(#glass)"/>
+</svg>

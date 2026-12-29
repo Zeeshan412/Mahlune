@@ -1,0 +1,43 @@
+Mahlune is a modified version of YMusicV4 (https://github.com/ymusic-io/YMusicV4), changed since December 2026.
+It is not made, checked or supported by the developers of YMusicV4.
+
+Mahlune is free software under the GNU General Public License, version 3 (see LICENSE). It comes with no warranty.
+You may share and change it under that licence. The source code is at https://github.com/Zeeshan412/Mahlune.
+The folders kmpCommon and kmpHttp are under the Apache License 2.0 (see the LICENSE file in each).
+
+It includes these components:
+
+| Component | Licence | Where used | Source and licence text |
+|---|---|---|---|
+| Kotlin Standard Library | Apache-2.0 | All | https://github.com/JetBrains/kotlin |
+| kotlinx.coroutines | Apache-2.0 | All | https://github.com/Kotlin/kotlinx.coroutines |
+| kotlinx.serialization | Apache-2.0 | All | https://github.com/Kotlin/kotlinx.serialization |
+| kotlinx-datetime | Apache-2.0 | All | https://github.com/Kotlin/kotlinx-datetime |
+| kotlinx-atomicfu | Apache-2.0 | All | https://github.com/Kotlin/kotlinx-atomicfu |
+| Compose Multiplatform / Jetpack Compose (incl. Material 3, Material Icons) | Apache-2.0 | All | https://github.com/JetBrains/compose-multiplatform |
+| Okio | Apache-2.0 | All | https://github.com/square/okio |
+| OkHttp (and kmpHttp's port of it) | Apache-2.0 | All | https://github.com/square/okhttp |
+| SQLDelight | Apache-2.0 | All | https://github.com/sqldelight/sqldelight |
+| SQLite | Public Domain | All | https://sqlite.org |
+| QuickJS (Fabrice Bellard, Charlie Gordon) | MIT | All | https://bellard.org/quickjs/ |
+| FFmpeg (libav* libraries, ffmpeg CLI) | LGPL-2.1+ | All | https://github.com/ymusic-io/ffmpeg-build |
+| libvpx (linked into FFmpeg) | BSD-3-Clause | Desktop / iOS | https://chromium.googlesource.com/webm/libvpx |
+| dav1d (linked into FFmpeg) | BSD-2-Clause | Desktop / iOS | https://code.videolan.org/videolan/dav1d |
+| LAME (linked into FFmpeg) | LGPL-2.0+ | Android / Desktop | https://lame.sourceforge.io |
+| Shine (linked into FFmpeg) | LGPL-2.0+ | Desktop | https://github.com/toots/shine |
+| NVIDIA codec headers (in FFmpeg) | MIT | Desktop (Linux) | https://github.com/FFmpeg/nv-codec-headers |
+| Vulkan-Headers (in FFmpeg) | Apache-2.0 | Desktop (Linux) | https://github.com/KhronosGroup/Vulkan-Headers |
+| Sentry SDK | MIT | Android / Desktop | https://github.com/getsentry/sentry-kotlin-multiplatform |
+| ZXing | Apache-2.0 | Android / Desktop | https://github.com/zxing/zxing |
+| Skiko / Skia | Apache-2.0 / BSD-3-Clause | Desktop / iOS | https://github.com/JetBrains/skiko |
+| AndroidX | Apache-2.0 | Android | https://android.googlesource.com/platform/frameworks/support |
+| Media3 / ExoPlayer | Apache-2.0 | Android | https://github.com/androidx/media |
+| Guava | Apache-2.0 | Android | https://github.com/google/guava |
+| epitaph | MIT | Android | https://github.com/abovevacant/epitaph |
+| url-search-params-polyfill | MIT | Android | https://github.com/jerrybendy/url-search-params-polyfill |
+| OpenJDK runtime | GPL-2.0 with Classpath Exception | Desktop | https://openjdk.org |
+| JetBrains Runtime API | Apache-2.0 | Desktop | https://github.com/JetBrains/JetBrainsRuntimeApi |
+| sqlite-jdbc (Xerial) | Apache-2.0 | Desktop | https://github.com/xerial/sqlite-jdbc |
+| Java Native Access (JNA) | Apache-2.0 / LGPL-2.1+ | Desktop | https://github.com/java-native-access/jna |
+| normalize (Doist) | MIT | iOS | https://github.com/Doist/doistx-normalize |
+| Public Suffix List | MPL-2.0 | iOS | https://publicsuffix.org |

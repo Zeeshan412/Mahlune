@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The note of ymusic_logo_square.xml in the adaptive icon's safe zone (1024 art on a 1536 canvas). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1536"
+    android:viewportHeight="1536">
+    <group android:translateX="256" android:translateY="256">
+        <group android:translateX="6" android:translateY="2">
+            <path android:pathData="M560,710.2 L560,232 Q562,204 592,216 C636,300 782,330 768,484 C764,532 746,562 730,576 C742,474 694,424 612,400 L612,704.7 A190,190 0 1 1 442.3,460.4 A150,150 0 0 0 560,710.2 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="linear"
+                        android:startX="0"
+                        android:startY="200"
+                        android:endX="0"
+                        android:endY="840">
+                        <item android:offset="0" android:color="#FFFFFFFF" />
+                        <item android:offset="0.5" android:color="#F0FFFFFF" />
+                        <item android:offset="1" android:color="#BDFFFFFF" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+    </group>
+</vector>

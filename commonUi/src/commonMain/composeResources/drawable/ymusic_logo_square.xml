@@ -1,0 +1,38 @@
+<!-- The app's icon for in-app use: AppLogo clips it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="192dp"
+    android:height="192dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path android:pathData="M0,0 L1024,0 L1024,1024 L0,1024 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="512"
+                android:startY="0"
+                android:endX="512"
+                android:endY="1024">
+                <item android:offset="0" android:color="#FFFF5C80" />
+                <item android:offset="0.5" android:color="#FFFF2D55" />
+                <item android:offset="1" android:color="#FFFF0F3C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group android:translateX="6" android:translateY="2">
+        <path android:pathData="M560,710.2 L560,232 Q562,204 592,216 C636,300 782,330 768,484 C764,532 746,562 730,576 C742,474 694,424 612,400 L612,704.7 A190,190 0 1 1 442.3,460.4 A150,150 0 0 0 560,710.2 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="0"
+                    android:startY="200"
+                    android:endX="0"
+                    android:endY="840">
+                    <item android:offset="0" android:color="#FFFFFFFF" />
+                    <item android:offset="0.5" android:color="#F0FFFFFF" />
+                    <item android:offset="1" android:color="#BDFFFFFF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>
