@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -265,7 +266,15 @@ fun DownloadsScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
         if (gridState.layoutInfo.visibleItemsInfo.none { it.index == gridIndex }) gridState.scrollToItem(gridIndex)
     }
     val selectedTasks = remember(visible, selection) { visible.filter { it.id in selection } }
-    val deletableItems = rememberDeletableItems(graph, selectedTasks)
+    val libraryItems = rememberLibraryItems(graph, selectedTasks)
+    val deletableItems = if (LocalSongActions.current?.canDelete == true) libraryItems else emptyMap()
+    var addingSongs by remember { mutableStateOf<List<MediaStoreItem>?>(null) }
+    val playlists = graph.mediaStore
+    addingSongs?.let { songs ->
+        if (playlists != null) {
+            AddToPlaylistDialog(playlists, songs, onDismiss = { addingSongs = null }, onAdded = endSelection)
+        }
+    }
     var confirming by remember { mutableStateOf<SelectionConfirm?>(null) }
     confirming?.let { pending ->
         val dismiss = { confirming = null }
@@ -325,6 +334,11 @@ fun DownloadsScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
                 }
             },
             onCancel = if (cancelable.isEmpty()) null else ({ confirming = SelectionConfirm.Cancel(cancelable.map { it.id }) }),
+            onAddToPlaylist = if (libraryItems.isEmpty()) {
+                null
+            } else {
+                { addingSongs = libraryItems.values.distinctBy { it.playlistCode } }
+            },
             onRemove = { confirming = SelectionConfirm.Remove(selectedTasks.map { it.id }) },
             onDelete = if (deletableItems.isEmpty()) null else ({ confirming = SelectionConfirm.Delete(deletableItems) }),
         )
@@ -469,29 +483,44 @@ private fun DownloadSelectionBar(
     onPause: (() -> Unit)?,
     onResume: (() -> Unit)?,
     onCancel: (() -> Unit)?,
+    onAddToPlaylist: (() -> Unit)?,
     onRemove: () -> Unit,
     onDelete: (() -> Unit)?,
 ) {
     val removeLabel = stringResource(Res.string.menu_remove_folder)
     val deleteLabel = stringResource(Res.string.menu_remove_from_disk)
+    val playlistLabel = stringResource(Res.string.menu_add_to_playlist)
+    // Next to the queue's own buttons a phone's bar is full: then it goes in the menu.
+    val roomForPlaylist = onPause == null && onResume == null && onCancel == null
     SelectionBar(count, allSelected, onClose, onToggleSelectAll) {
         onPause?.let { ActionIcon(Icons.Filled.Pause, stringResource(Res.string.downloads_action_pause), onClick = it) }
         onResume?.let { ActionIcon(Icons.Filled.PlayArrow, stringResource(Res.string.downloads_action_resume), onClick = it) }
         onCancel?.let { ActionIcon(Icons.Filled.Cancel, stringResource(Res.string.downloads_cancel_selected), onClick = it) }
-        MoreMenu(ItemActions(listOfNotNull(removeLabel to onRemove, onDelete?.let { deleteLabel to it })), inFocusableItem = false)
+        onAddToPlaylist?.takeIf { roomForPlaylist }?.let {
+            ActionIcon(Icons.AutoMirrored.Filled.PlaylistAdd, playlistLabel, onClick = it)
+        }
+        MoreMenu(
+            ItemActions(
+                listOfNotNull(
+                    onAddToPlaylist?.takeIf { !roomForPlaylist }?.let { playlistLabel to it },
+                    removeLabel to onRemove,
+                    onDelete?.let { deleteLabel to it },
+                ),
+            ),
+            inFocusableItem = false,
+        )
     }
 }
 
-/** The Library rows of the selected completed downloads, by task id: the ones Delete from storage can delete. */
+/** The Library rows of the selected completed downloads, by task id: the ones that can join a playlist or be deleted. */
 @Composable
-private fun rememberDeletableItems(graph: AppGraph, selectedTasks: List<DownloadTask>): Map<String, MediaStoreItem> {
+private fun rememberLibraryItems(graph: AppGraph, selectedTasks: List<DownloadTask>): Map<String, MediaStoreItem> {
     val store = graph.mediaStore
-    val canDelete = LocalSongActions.current?.canDelete == true
     val candidates = selectedTasks.mapNotNull { task ->
         task.fileUri?.takeIf { task.state == DownloadState.COMPLETED }?.let { task.id to it }
     }
-    val deletable by produceState(emptyMap<String, MediaStoreItem>(), store, canDelete, candidates) {
-        if (store == null || !canDelete || candidates.isEmpty()) {
+    val items by produceState(emptyMap<String, MediaStoreItem>(), store, candidates) {
+        if (store == null || candidates.isEmpty()) {
             value = emptyMap()
             return@produceState
         }
@@ -510,7 +539,7 @@ private fun rememberDeletableItems(graph: AppGraph, selectedTasks: List<Download
             }
         }
     }
-    return deletable
+    return items
 }
 
 @Composable

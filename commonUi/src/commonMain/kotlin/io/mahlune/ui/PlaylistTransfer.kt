@@ -123,6 +123,9 @@ internal const val PLAYLIST_BACKUP_NEWER_CODE = "playlist_backup_newer"
 
 private const val BACKUP_MIME_TYPE = "application/json"
 private const val BACKUP_FORMAT = "mahlune.playlists"
+
+/** What backups were marked with before the app was renamed; still read. */
+private const val OLD_BACKUP_FORMAT = "ymusic.playlists"
 private const val BACKUP_VERSION = 1
 
 /** A file the user picked is not a backup this app can read: a category the user acts on, not a crash. */
@@ -197,7 +200,7 @@ internal suspend fun readPlaylistBackup(source: Source): PlaylistBackup = withCo
         }
     }
     fun invalid(message: String) = PlaylistBackupException(PLAYLIST_BACKUP_INVALID_CODE, message)
-    if (root.stringOrNull("format") != BACKUP_FORMAT) throw invalid("format is not $BACKUP_FORMAT")
+    if (root.stringOrNull("format") !in setOf(BACKUP_FORMAT, OLD_BACKUP_FORMAT)) throw invalid("format is not $BACKUP_FORMAT")
     val version = root.intOrNull("version") ?: throw invalid("no version")
     if (version > BACKUP_VERSION) throw PlaylistBackupException(PLAYLIST_BACKUP_NEWER_CODE, "backup version $version")
     val exportedAt = root.longOrNull("exportedAt") ?: 0L
