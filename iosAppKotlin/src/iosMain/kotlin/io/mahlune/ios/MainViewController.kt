@@ -57,6 +57,7 @@ import io.mahlune.ui.CatalogueScreen
 import io.mahlune.ui.LrclibLyrics
 import io.mahlune.ui.SideStoreUpdates
 import io.mahlune.ui.YmixClients
+import io.mahlune.ui.InterruptedDownloads
 import io.mahlune.ui.YtEngineSabrSpecResolver
 import io.mahlune.ui.bundleConfig
 import io.mahlune.ui.downloadLocationFolder
@@ -448,6 +449,7 @@ private suspend fun buildIosGraph(container: UIView): AppGraph {
             .onFailure { rootLogger.fork("play-again").captureError(it, "last queue not restored") }
     }
     IosSoundInterruptions(graph.localPlayer, settings, background, rootLogger.fork("calls")).also { IosSoundInterruptions.current = it }.start()
+    IosStayAwake(graph.localPlayer, downloads, InterruptedDownloads(downloads, settings), background, rootLogger.fork("awake")).start()
     IosPipHost.hole = mseHole
     IosPipHost.pip = graph.pip
     IosPipHost.player = player

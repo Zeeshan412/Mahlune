@@ -187,7 +187,7 @@ internal class IosSoundInterruptions(
 
 /** One second of 8 kHz mono silence. */
 @OptIn(ExperimentalForeignApi::class)
-private fun silentWav(): NSData {
+internal fun silentWav(): NSData {
     val rate = 8_000
     val data = rate * 2
     val wav = ByteArray(44 + data)
