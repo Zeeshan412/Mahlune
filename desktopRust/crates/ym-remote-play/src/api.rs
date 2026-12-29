@@ -26,7 +26,7 @@ pub struct LanEndpoint {
 }
 
 /// Another device of the account that lets itself be controlled, as the service lists it. `online` while it
-/// publishes itself (YMusic is open there); an offline one stays listed and cannot be connected to. `seen_at` is when
+/// publishes itself (Mahlune is open there); an offline one stays listed and cannot be connected to. `seen_at` is when
 /// it last published itself (the service's clock), `None` when it never did. Its record's key stays inside this
 /// crate.
 #[derive(Clone, PartialEq, Eq)]
@@ -186,7 +186,7 @@ impl Error for RemoteDevicesError {
 
 pub type RemoteDevicesResult<T> = Result<T, RemoteDevicesError>;
 
-/// The device records and the relay of the ymusic account service, as YMusicV4's `remote-play/README.md` § Service
+/// The device records and the relay of the mahlune account service, as Mahlune's `remote-play/README.md` § Service
 /// lists them. Every call rides the account's session token.
 pub trait RemoteDevicesApi: Send + Sync {
     /// Publishes or refreshes this device's record; the answer names the phones waiting on the relay.

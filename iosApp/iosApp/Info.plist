@@ -7,22 +7,22 @@
     <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
     <key>CFBundleDisplayName</key><string>Mahlune</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <!-- Stamped from gradle.properties' ymusic.versionName / ymusic.versionCode at build time. -->
+    <!-- Stamped from gradle.properties' mahlune.versionName / mahlune.versionCode at build time. -->
     <key>CFBundleShortVersionString</key><string>0</string>
     <key>CFBundleVersion</key><string>0</string>
     <key>LSRequiresIPhoneOS</key><true/>
     <!-- Show downloaded songs (Documents/Downloads) in the Files app. -->
     <key>UIFileSharingEnabled</key><true/>
     <key>LSSupportsOpeningDocumentsInPlace</key><true/>
-    <!-- ymusic:// links open the app at the matching page (iOSApp.swift onOpenURL). -->
+    <!-- mahlune:// links open the app at the matching page (iOSApp.swift onOpenURL). -->
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
             <key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
-            <key>CFBundleURLSchemes</key><array><string>ymusic</string></array>
+            <key>CFBundleURLSchemes</key><array><string>mahlune</string></array>
         </dict>
     </array>
-    <!-- Plain http to the local network only: a dev build talks to the YMusic server on the build
+    <!-- Plain http to the local network only: a dev build talks to the Mahlune server on the build
          machine (-PuseLocalServerIp). Everything else stays https-only. -->
     <key>NSLocalNetworkUsageDescription</key><string>Mahlune connects to a development server on your local network.</string>
     <key>NSAppTransportSecurity</key>

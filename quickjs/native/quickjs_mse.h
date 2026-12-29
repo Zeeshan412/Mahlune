@@ -1,5 +1,5 @@
-#ifndef YMUSIC_QUICKJS_MSE_H
-#define YMUSIC_QUICKJS_MSE_H
+#ifndef MAHLUNE_QUICKJS_MSE_H
+#define MAHLUNE_QUICKJS_MSE_H
 
 #include "quickjs/quickjs.h"
 #include "qjs_mse_vt.h"

@@ -1,5 +1,5 @@
-#ifndef YMUSIC_AUDIO_FX_H
-#define YMUSIC_AUDIO_FX_H
+#ifndef MAHLUNE_AUDIO_FX_H
+#define MAHLUNE_AUDIO_FX_H
 
 #include <stdint.h>
 

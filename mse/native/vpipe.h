@@ -1,5 +1,5 @@
-#ifndef YMUSIC_VPIPE_H
-#define YMUSIC_VPIPE_H
+#ifndef MAHLUNE_VPIPE_H
+#define MAHLUNE_VPIPE_H
 
 /*
  * Video decode pipeline shared by the desktop engines: picks the decoder and hardware backend for a

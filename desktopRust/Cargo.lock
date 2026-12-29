@@ -10133,11 +10133,11 @@ dependencies = [
  "url",
  "ym-common",
  "ym-settings",
- "ym-ymusic-account",
+ "ym-mahlune-account",
 ]
 
 [[package]]
-name = "ym-ymusic-account"
+name = "ym-mahlune-account"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
@@ -10174,7 +10174,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ymusic"
+name = "mahlune"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -10232,7 +10232,7 @@ dependencies = [
  "ym-telemetry",
  "ym-update",
  "ym-ymix",
- "ym-ymusic-account",
+ "ym-mahlune-account",
  "ym-ytmedia",
  "zbus 5.19.0",
 ]

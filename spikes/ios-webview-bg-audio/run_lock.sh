@@ -34,10 +34,10 @@ run_one() { # NAME BUNDLE_ID MODE
     sleep 2
 }
 
-run_one BgAudioSpike com.ymusic.bgspike plain
-run_one BgAudioSpike com.ymusic.bgspike session
-run_one BgAudioSpike com.ymusic.bgspike native
-run_one BgAudioSpikeNoBG com.ymusic.bgspike.nobg session
-run_one BgAudioSpikeNoBG com.ymusic.bgspike.nobg native
+run_one BgAudioSpike com.mahlune.bgspike plain
+run_one BgAudioSpike com.mahlune.bgspike session
+run_one BgAudioSpike com.mahlune.bgspike native
+run_one BgAudioSpikeNoBG com.mahlune.bgspike.nobg session
+run_one BgAudioSpikeNoBG com.mahlune.bgspike.nobg native
 
 echo "lock matrix done"

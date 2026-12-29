@@ -5,13 +5,13 @@ Module detail for the one-line summary in the root [`AGENTS.md`](../AGENTS.md).
 The client of ymix: shared live music-video channels. A **station** is a playlist one account made, played in a fixed
 looping order to everyone who joins, in sync, while it is on air; a **room** (`global` and one per country) plays what
 votes decide. Everyone in one hears the same track at the same position. Creating a station, liking one and voting need
-a ymusic account (`:ymusic-account`); listening needs nothing. Stations replace rooms in the app; rooms keep working
+a mahlune account (`:mahlune-account`); listening needs nothing. Stations replace rooms in the app; rooms keep working
 for shipped apps. Wire contracts of record: `docs/ymix/station-protocol.md` and the `room-protocol.md` it extends
-(private docs); server side in `ymusic-server-public` (`src/routes/ymix.ts`, `src/ymix/`).
+(private docs); server side in `mahlune-server-public` (`src/routes/ymix.ts`, `src/ymix/`).
 
 - **`YmixApi` / `HttpYmixApi`** — every REST call over `KmpHttpClient`, against the ymix service at
   remote config's `features.ymixUrl` (`time(origin)` against a leaf's origin too), plus `live(origin, authorization)`: the live
-  channel on a leaf as a `kmpHttp` web socket flow (`webSocketEvents`). Failure is thrown like `HttpYmusicAccountApi`:
+  channel on a leaf as a `kmpHttp` web socket flow (`webSocketEvents`). Failure is thrown like `HttpMahluneAccountApi`:
   `CaptchaRequired(ticket)` for a 428, `YmixRefusal(reason)` for a refusal (code
   `ymix:<reason>` for the protocol's reasons, E94003 otherwise; extra fields ride along: a cooldown's `until`, a
   station's `live` `videoIds`, `too_few` `min`, `too_many` `max`), a
@@ -53,7 +53,7 @@ for shipped apps. Wire contracts of record: `docs/ymix/station-protocol.md` and 
   video, unverified; always free), `edit`, `playlist` (`pver`, `YmixStationVideo` rows with `state` (`unavailable` and `not_music` skipped) and `blockedIn`),
   `addVideos` and `reorder(pver, videoIds)` (each answers the new `pver`; reorder is refused `stale`: read it again), `jump` (`video_unavailable` for a skipped video), `goLive` (any number of an account's stations at once; it takes the station's `liveCost` in the same write and is refused `no_ticket` without the ticket; its `me` goes to
   `YmixRoom.me`), `stop`, `delete`. Listening is `YmixRoom.join(stationId)` (`YmixStation.isStationId`: `s` + a number):
-  the `join` carries `install` (`YmusicAccounts.installId()`), so a signed-out listener counts as one person, and only
+  the `join` carries `install` (`MahluneAccounts.installId()`), so a signed-out listener counts as one person, and only
   while `listen(true)` (true until set): every `join`'s view and every `view` carries it as `listen` (the
   service reads it absent as true), and a change on a joined socket is sent as a `view`, so a socket can watch without
   being counted; commonUi's `YmixLive` has the played room listen exactly while it follows it. A station's view is
@@ -85,7 +85,7 @@ for shipped apps. Wire contracts of record: `docs/ymix/station-protocol.md` and 
   seeds it until the first pong; the leaf race's answer is a sample, and the API host's `GET /v1/ymix/time` samples
   stand in when the socket can't connect.
 - **Votes, chat, reports** — `vote` / `chat` / `deleteMessage` / `reportMessage` / `block` use
-  `YmusicAccounts.sessionToken()`; an `unauthorized` answer calls `YmusicAccounts.sessionEnded()`. Every
+  `MahluneAccounts.sessionToken()`; an `unauthorized` answer calls `MahluneAccounts.sessionEnded()`. Every
   vote counts 1 per ticket and an account may put any number of its tickets on one song in a round:
   `vote(videoId, amount)` (`amount` ≥ 1, sent only when not 1; `no_ticket` when the account holds fewer).
   A vote's answer is `{me}` only and updates `me`; the song's numbers come from the live channel, and so do the
@@ -140,7 +140,7 @@ for shipped apps. Wire contracts of record: `docs/ymix/station-protocol.md` and 
 
 The app gets its ymix service from remote config, `features.ymixUrl` (an `https://` origin; the cached config at start,
 then each one fetched); without one there is no ymix at all, and a changed url rebuilds every ymix client on the new one.
-`-PuseLocalServerIp` (Rust debug: `YMUSIC_DEV_YMIX_URL`) points it at a dev server instead. The service switches ymix off remotely: `GET /v1/ymix/rooms` answers
+`-PuseLocalServerIp` (Rust debug: `MAHLUNE_DEV_YMIX_URL`) points it at a dev server instead. The service switches ymix off remotely: `GET /v1/ymix/rooms` answers
 `"enabled": false`; its last answer is kept (`ymix.enabled`), asked at every start, and so is its `stations` (true on a
 service with stations, missing reads as false; `ymix.stations`). `YmixRoom.enabled` is both answers and a non-empty
 leaf list: without stations or a leaf ymix stays hidden.

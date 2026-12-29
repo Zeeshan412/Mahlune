@@ -1,5 +1,5 @@
-#ifndef YMUSIC_QJS_MSE_VT_H
-#define YMUSIC_QJS_MSE_VT_H
+#ifndef MAHLUNE_QJS_MSE_VT_H
+#define MAHLUNE_QJS_MSE_VT_H
 
 #include <stddef.h>
 #include <stdint.h>

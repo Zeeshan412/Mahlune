@@ -1,5 +1,5 @@
-#ifndef YMUSIC_MSE_HOST_H
-#define YMUSIC_MSE_HOST_H
+#ifndef MAHLUNE_MSE_HOST_H
+#define MAHLUNE_MSE_HOST_H
 
 #include <stddef.h>
 #include <stdint.h>

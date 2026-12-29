@@ -18,7 +18,7 @@ use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use ym_common::log::Logger;
 use ym_settings::SettingsStore;
-use ym_ymusic_account::{YmusicAccountState, YmusicAccounts};
+use ym_mahlune_account::{MahluneAccountState, MahluneAccounts};
 
 use crate::api::{HttpYmixApi, LiveSocket, YmixApi, YmixError, YmixRefusal, YmixResult};
 use crate::filter::YmixVideoMeta;
@@ -284,14 +284,14 @@ fn wall_now() -> i64 {
 
 /// A live room (the JVM `YmixRoom`): [`Self::join`] watches a room or a station over the live channel (one
 /// web socket per instance; switching is another `join` on it), [`Self::state`] is what it says,
-/// and votes / chat / reports go out with the ymusic account's token. The socket reconnects with
+/// and votes / chat / reports go out with the mahlune account's token. The socket reconnects with
 /// backoff when it drops, falls silent for 45 s or says `bye`, and again whenever the account changes.
 ///
 /// [`Self::server_now`] is the server clock from the protocol's ping samples, for the live play
 /// position.
 pub struct YmixRoom<Api = HttpYmixApi> {
     api: Api,
-    accounts: Option<Arc<YmusicAccounts>>,
+    accounts: Option<Arc<MahluneAccounts>>,
     settings: Option<Arc<dyn SettingsStore>>,
     log: Logger,
     /// The live channel's leaves (`https://` origins), raced before every connect; ymix stays hidden
@@ -393,7 +393,7 @@ impl ClockPhase {
 impl<Api: YmixApi + 'static> YmixRoom<Api> {
     pub fn new(
         api: Api,
-        accounts: Option<Arc<YmusicAccounts>>,
+        accounts: Option<Arc<MahluneAccounts>>,
         settings: Option<Arc<dyn SettingsStore>>,
         tokio: &Handle,
         logger: &Logger,
@@ -772,10 +772,10 @@ impl<Api: YmixApi + 'static> YmixRoom<Api> {
     async fn supervise(self: Arc<Self>, mut kicks: mpsc::Receiver<()>) {
         let mut rooms = self.room.subscribe();
         let mut accounts = self.accounts.as_ref().map(|accounts| accounts.subscribe());
-        let account_now = |accounts: &mut Option<watch::Receiver<YmusicAccountState>>| {
+        let account_now = |accounts: &mut Option<watch::Receiver<MahluneAccountState>>| {
             accounts.as_mut().and_then(|receiver| match &*receiver.borrow_and_update() {
-                YmusicAccountState::SignedIn(account) => Some(account.id),
-                YmusicAccountState::SignedOut => None,
+                MahluneAccountState::SignedIn(account) => Some(account.id),
+                MahluneAccountState::SignedOut => None,
             })
         };
         let mut active = rooms.borrow_and_update().is_some();

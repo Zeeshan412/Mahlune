@@ -1,5 +1,5 @@
-//! Remote play (YMusicV4's `:remote-play`): a phone controls a TV's or computer's player among the devices of one
-//! ymusic account. The wire contract of record is YMusicV4's `remote-play/README.md`; this crate speaks it byte for
+//! Remote play (Mahlune's `:remote-play`): a phone controls a TV's or computer's player among the devices of one
+//! mahlune account. The wire contract of record is Mahlune's `remote-play/README.md`; this crate speaks it byte for
 //! byte with the JVM app.
 
 mod api;

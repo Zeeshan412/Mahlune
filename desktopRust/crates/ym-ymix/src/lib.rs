@@ -1,6 +1,6 @@
-//! The ymix client (YMusicV4's `:ymix`), stations and live rooms: every REST call, the live web socket
+//! The ymix client (Mahlune's `:ymix`), stations and live rooms: every REST call, the live web socket
 //! and [`YmixRoom`], the one watched station's or room's state, clock and votes. Wire contracts of
-//! record: `docs/ymix/station-protocol.md` and `room-protocol.md` (YMusicV4's private docs).
+//! record: `docs/ymix/station-protocol.md` and `room-protocol.md` (Mahlune's private docs).
 
 mod api;
 pub mod filter;

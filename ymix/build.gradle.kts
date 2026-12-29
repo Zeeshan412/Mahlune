@@ -13,7 +13,7 @@ kotlin {
     }
 
     android {
-        namespace = "io.ymusic.ymix"
+        namespace = "io.mahlune.ymix"
         compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -31,7 +31,7 @@ kotlin {
             api(project(":kmpHttp:core"))
             api(project(":settings"))
             api(project(":projectCommon")) // CodedError: refusals carry their reason as a code
-            api(project(":ymusic-account")) // the session token votes and chat ride on
+            api(project(":mahlune-account")) // the session token votes and chat ride on
             implementation(project(":kmpCommon"))
             implementation(project(":kmpHttp:json"))
         }

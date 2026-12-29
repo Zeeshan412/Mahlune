@@ -1,5 +1,5 @@
-#ifndef YMUSIC_FILE_AV_H
-#define YMUSIC_FILE_AV_H
+#ifndef MAHLUNE_FILE_AV_H
+#define MAHLUNE_FILE_AV_H
 
 #include <stddef.h>
 #include <stdint.h>

@@ -1,5 +1,5 @@
-#ifndef YMUSIC_MSE_D3D11_H
-#define YMUSIC_MSE_D3D11_H
+#ifndef MAHLUNE_MSE_D3D11_H
+#define MAHLUNE_MSE_D3D11_H
 
 #ifdef _WIN32
 

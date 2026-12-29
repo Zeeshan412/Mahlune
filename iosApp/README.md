@@ -5,7 +5,7 @@ shells, on a real iPhone/iPad, over the AVFoundation local + MSE YouTube engines
 `:desktopApp` and `:androidApp`.
 
 `iosApp/iOSApp.swift` (SwiftUI `@main`) hosts `MainViewControllerKt.MainViewController()` from the
-`:commonUi` **YMusicApp** framework, which builds the iOS `AppGraph` and runs `App(graph)`.
+`:commonUi` **MahluneApp** framework, which builds the iOS `AppGraph` and runs `App(graph)`.
 
 ## SDK / Xcode requirement
 
@@ -30,7 +30,7 @@ x86_64), so this app **cannot run in an Intel Mac's Simulator**. Apple Silicon h
 5. **Run** (⌘R). First launch: **Settings → General → VPN & Device Management** → trust the profile.
 
 The Gradle build phase runs `:iosAppKotlin:embedAndSignAppleFrameworkForXcode -PkmpTargets=all` to build
-+ embed + sign `YMusicApp.framework`. `-PkmpTargets=all` configures
++ embed + sign `MahluneApp.framework`. `-PkmpTargets=all` configures
 `iosArm64` on this Intel host; `JAVA_HOME` is set to `$HOME/.sdkman/candidates/java/current`.
 
 Signing is the only manual step — this environment can't enter your Apple ID; Xcode does it locally.
@@ -38,12 +38,12 @@ Signing is the only manual step — this environment can't enter your Apple ID; 
 ## Sideloading (AltStore)
 
 Every release build (`.github/workflows/release.yml`, job `ios`) produces an **unsigned**
-`YMusic-<version>-ios.ipa` (arm64 device, Release) and attaches it to the GitHub release. AltStore Classic
+`Mahlune-<version>-ios.ipa` (arm64 device, Release) and attaches it to the GitHub release. AltStore Classic
 re-signs it with the user's own Apple ID on install; on a tag the build carries the service url and the
 remote-bundle key from `secrets.enc`, off a tag the app runs on its compiled-in defaults.
 
 The release also carries `source.json`, an AltStore Classic source for the newest release at
-`https://github.com/ymusic-io/YMusicV4/releases/latest/download/source.json`. Its bundle id, versions,
+`https://github.com/Zeeshan412/Mahlune/releases/latest/download/source.json`. Its bundle id, versions,
 `minOSVersion` and privacy usage descriptions come from the built app's Info.plist (AltStore refuses an app
 whose permissions the source does not declare), its size and SHA-256 from the attached ipa.
 

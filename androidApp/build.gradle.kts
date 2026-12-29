@@ -12,7 +12,7 @@ plugins {
 // consumer here (no performance tracing).
 sentry {
     org.set("na-6d")
-    projectName.set("ymusic-kmp")
+    projectName.set("mahlune-kmp")
     authToken.set(sentryAuthToken())
     includeProguardMapping.set(true)
     autoUploadProguardMapping.set(sentryAuthToken().isNotEmpty())
@@ -47,7 +47,7 @@ base { archivesName.set("Mahlune-$appVersionName") }
 val appAbis = FfmpegBuild.ANDROID_ABIS
 
 android {
-    namespace = "io.ymusic.android"
+    namespace = "io.mahlune.android"
     compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
     // AGP strips the packaged .so files with this NDK and silently packs them unstripped if it's missing;
     // keep in step with NDK_VERSION in .github/workflows/android.yml.
@@ -77,7 +77,7 @@ android {
         manifestPlaceholders["usesCleartextTraffic"] = (configUrl.startsWith("http://") || devYmixUrl.startsWith("http://")).toString()
         // The key remote engine/player bundles must be signed with. Empty = shipped bundles only.
         buildConfigField("String", "BUNDLE_PUBLIC_KEY", "\"${bundleSigningPublicKey()}\"")
-        // The shipped engine_ymusic.js asset's revision (Versions.engineJsVersion).
+        // The shipped engine_mahlune.js asset's revision (Versions.engineJsVersion).
         buildConfigField("long", "ENGINE_JS_VERSION", "${Versions.engineJsVersion}L")
     }
 
@@ -206,7 +206,7 @@ dependencies {
     "engineJsBundle"(project(":engine-js", "engineJs"))
 }
 val copyEngineJs by tasks.registering(Copy::class) {
-    from(engineJsBundle) { rename { "engine_ymusic.js" } }
+    from(engineJsBundle) { rename { "engine_mahlune.js" } }
     into(layout.projectDirectory.dir("src/main/assets"))
 }
 

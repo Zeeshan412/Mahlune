@@ -14,7 +14,7 @@ kotlin {
     }
 
     android {
-        namespace = "io.ymusic.settings"
+        namespace = "io.mahlune.settings"
         compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }

@@ -42,7 +42,7 @@ spotless {
     kotlin {
         target("**/src/**/*.kt")
         // vendored / generated / foreign trees stay untouched
-        targetExclude("**/build/**", "YMusicLegacy/**", "temp/**", "**/publicsuffix/PslDafsa.kt")
+        targetExclude("**/build/**", "MahluneLegacy/**", "temp/**", "**/publicsuffix/PslDafsa.kt")
         // Spotless does not discover .editorconfig on its own — without the explicit path ktlint
         // runs on ktlint_official defaults and restructures code the config deliberately protects.
         ktlint("1.8.0").setEditorConfigPath("$rootDir/.editorconfig")

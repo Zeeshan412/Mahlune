@@ -7,7 +7,7 @@
 # Ranges: E1xxxx :quickjs | E2xxxx :dynamic-engine + engine-js | E3xxxx :kmpHttp
 #         E4xxxx :kmpFfmpeg | E5xxxx :media-store / :media-scanner | E6xxxx :player | E7xxxx :download
 #         E8xxxx :mse | E91xxx app updater (desktopApp / androidApp) | E92xxx data dir (desktopApp)
-#         E93xxx :ymusic-account (+ its commonUi dialogs) | E94xxx :ymix (+ its commonUi screen)
+#         E93xxx :mahlune-account (+ its commonUi dialogs) | E94xxx :ymix (+ its commonUi screen)
 #         E95xxx :remote-play
 
 E10001 - (example) kmpCommon CodedErrorTest fixture
@@ -121,15 +121,15 @@ E50003 D device playlists failed to load (commonUi PlaylistTransferState.openImp
 E50004 D device playlist import failed (commonUi PlaylistTransferState.import)
 E50005 D playlist restore failed to write the store (commonUi PlaylistTransferState.restore)
 E50006 D saving a local playlist's arrangement failed (commonUi ArrangePlaylistDialog)
-E50007 D the document provider refused to delete a library file (androidApp YMusicApplication.deleteFromDisk)
+E50007 D the document provider refused to delete a library file (androidApp MahluneApplication.deleteFromDisk)
 E50008 D deleting a library file from disk failed, otherwise uncoded (commonUi DeleteFromDiskDialog)
-E50009 D a library file:// file could not be deleted (androidApp YMusicApplication.deleteFromDisk)
-E50011 D the installed YMusic Files has no folder picker activity (androidApp MainActivity.pickFolderWithCompanion)
+E50009 D a library file:// file could not be deleted (androidApp MahluneApplication.deleteFromDisk)
+E50011 D the installed Mahlune Files has no folder picker activity (androidApp MainActivity.pickFolderWithCompanion)
 E50012 D a library scan failed with an otherwise uncoded error (commonUi ScanController.run)
 E50013 D deleting a selected Library song's file from storage failed with an uncoded error (commonUi LibraryScreen.kt songs selection, DeleteSelectedFilesDialog)
 E50014 D removing songs from a local playlist failed in the store (commonUi LibraryScreen.kt removeFromLocalPlaylist: row menu and selection bar)
-E50015 D importing from YMusic V3 failed, otherwise uncoded (commonUi LegacyImportController.import)
-E50016 D reading what YMusic V3 has to import failed, otherwise uncoded (commonUi LegacyImportController.open)
+E50015 D importing from Mahlune V3 failed, otherwise uncoded (commonUi LegacyImportController.import)
+E50016 D reading what Mahlune V3 has to import failed, otherwise uncoded (commonUi LegacyImportController.open)
 E50017 D importing again after a folder scan failed, otherwise uncoded (commonUi LegacyImportController.afterScan)
 
 E60001 D bad media uri — AVURLAsset unopenable (player apple)
@@ -213,11 +213,11 @@ E92002 D data dir: a database SQLite reports corrupt or not a database was moved
 E92003 D data dir: an unreadable database could not be moved aside; its store fails to open as before (desktopApp openDatabase, logged; Rust R90407)
 E92004 D data dir: the data dir cannot be used (a file in the way, not writable, a link into a folder that is gone); the launch shows the code and quits (desktopApp dataDirUnusable, captured; Rust R90408)
 E92005 D app log: logs.db did not open; the app log stays in memory for this launch (desktopApp openLogStore, logged; Rust R90409)
-E93001 D ymusic account service answered an error status whose body is not a JSON reason (HttpYmusicAccountApi.answer; Rust R32001)
-E93002 D ymusic account service answered an error status with no `error` reason (HttpYmusicAccountApi.answer; Rust R32002)
-E93003 D ymusic account service refused with a reason this build doesn't know (YmusicAccountRefusal; Rust R32003)
-E93004 D ymusic account service answered success with a body that is not JSON (HttpYmusicAccountApi.answer; Rust R32004)
-E93005 D ymusic account service success body lacks what the contract promises (HttpYmusicAccountApi.parse; Rust R32005)
+E93001 D mahlune account service answered an error status whose body is not a JSON reason (HttpMahluneAccountApi.answer; Rust R32001)
+E93002 D mahlune account service answered an error status with no `error` reason (HttpMahluneAccountApi.answer; Rust R32002)
+E93003 D mahlune account service refused with a reason this build doesn't know (MahluneAccountRefusal; Rust R32003)
+E93004 D mahlune account service answered success with a body that is not JSON (HttpMahluneAccountApi.answer; Rust R32004)
+E93005 D mahlune account service success body lacks what the contract promises (HttpMahluneAccountApi.parse; Rust R32005)
 E93006 D an account dialog action failed with no error code in its cause chain (accountErrorText; Rust R97001)
 E94001 D ymix service answered an error status whose body is not a JSON reason, other than a gateway's 502–504 (YmixGatewayFailure, the network category) (HttpYmixApi.answer; Rust R33001)
 E94002 D ymix service answered an error status with no `error` reason, other than a gateway's 502–504 (YmixGatewayFailure, the network category) (HttpYmixApi.answer; Rust R33002)

@@ -178,7 +178,7 @@ struct Inner {
     published_as: Mutex<Option<String>>,
 }
 
-/// Remote play's two ends against the device records and relay of one ymusic account service (the JVM
+/// Remote play's two ends against the device records and relay of one mahlune account service (the JVM
 /// `RemoteDevices`).
 ///
 /// The playing end ([`Self::publish`], a TV or desktop): publishes this device's record every poll, listens on the

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use sha2::{Digest, Sha256};
-use ym_ymusic_account::YmusicAccounts;
+use ym_mahlune_account::MahluneAccounts;
 
 use crate::api::{HttpYmixApi, YmixApi, YmixError, YmixRefusal, YmixResult};
 use crate::models::{YmixPage, YmixProduct, YmixPurchaseEntry, YmixPurchaseResult, YmixTicketEntry};
@@ -12,12 +12,12 @@ use crate::room::YmixRoom;
 /// once, while the session that made the call is still the current one.
 pub struct YmixStore<Api = HttpYmixApi> {
     api: Api,
-    accounts: Option<Arc<YmusicAccounts>>,
+    accounts: Option<Arc<MahluneAccounts>>,
     room: Arc<YmixRoom<Api>>,
 }
 
 impl<Api: YmixApi + 'static> YmixStore<Api> {
-    pub fn new(api: Api, accounts: Option<Arc<YmusicAccounts>>, room: Arc<YmixRoom<Api>>) -> Self {
+    pub fn new(api: Api, accounts: Option<Arc<MahluneAccounts>>, room: Arc<YmixRoom<Api>>) -> Self {
         Self { api, accounts, room }
     }
 

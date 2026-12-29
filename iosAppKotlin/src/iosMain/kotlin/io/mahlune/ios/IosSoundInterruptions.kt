@@ -1,0 +1,174 @@
+package io.mahlune.ios
+
+import io.mahlune.player.Player
+import io.mahlune.ui.showsPause
+import io.mahlune.settings.AppSettings
+import io.mahlune.settings.SettingsStore
+import io.mahlune.settings.flow
+import io.mahlune.ui.SoundInterruptions
+import io.mahlune.ui.SoundInterruptions.Cause
+import kmpcommon.log.Logger
+import kmpcommon.log.debug
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import platform.AVFAudio.AVAudioPlayer
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryOptionMixWithOthers
+import platform.AVFAudio.AVAudioSessionCategoryPlayback
+import platform.AVFAudio.AVAudioSessionInterruptionNotification
+import platform.AVFAudio.AVAudioSessionInterruptionOptionKey
+import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
+import platform.AVFAudio.AVAudioSessionInterruptionTypeBegan
+import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
+import platform.AVFAudio.AVAudioSessionInterruptionWasSuspendedKey
+import platform.AVFAudio.AVAudioSessionPortBuiltInSpeaker
+import platform.AVFAudio.AVAudioSessionPortDescription
+import platform.AVFAudio.AVAudioSessionRouteChangeNotification
+import platform.AVFAudio.AVAudioSessionRouteChangeReasonKey
+import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
+import platform.AVFAudio.currentRoute
+import platform.AVFAudio.secondaryAudioShouldBeSilencedHint
+import platform.AVFAudio.setActive
+import platform.CallKit.CXCall
+import platform.CallKit.CXCallObserver
+import platform.CallKit.CXCallObserverDelegateProtocol
+import platform.Foundation.NSData
+import platform.Foundation.NSDate
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSNumber
+import platform.Foundation.NSOperationQueue
+import platform.Foundation.create
+import platform.Foundation.timeIntervalSince1970
+import platform.darwin.NSObject
+
+/**
+ * Tells [SoundInterruptions] about calls and other apps' sound, and drives [player] for it. Three sources, since no
+ * one of them sees everything: iOS's audio interruptions, the calls iOS knows of (the phone's, and those of apps such
+ * as Slack or WhatsApp), and a look at whether another app holds the sound, for a call that only turns ours down.
+ * Runs for the life of the app, on the main thread.
+ */
+@OptIn(ExperimentalForeignApi::class)
+internal class IosSoundInterruptions(
+    private val player: Player,
+    settings: SettingsStore,
+    private val scope: CoroutineScope,
+    private val log: Logger,
+) : SoundInterruptions.Actions {
+    private val session = AVAudioSession.sharedInstance()
+    private val mode = settings.flow(AppSettings.audioFocus)
+    private val policy = SoundInterruptions(scope, { mode.value }, { (NSDate().timeIntervalSince1970 * 1000).toLong() }, this)
+    private val callObserver = CXCallObserver()
+    private val callDelegate = object : NSObject(), CXCallObserverDelegateProtocol {
+        override fun callObserver(callObserver: CXCallObserver, callChanged: CXCall) {
+            val inCall = callObserver.calls.any { (it as? CXCall)?.hasEnded() == false }
+            log.debug { "call inCall=$inCall" }
+            if (inCall) policy.begin(Cause.Call) else policy.end(Cause.Call)
+        }
+    }
+    private var silence: AVAudioPlayer? = null
+
+    fun start() {
+        // The main queue: null.
+        callObserver.setDelegate(callDelegate, queue = null)
+        observe(AVAudioSessionInterruptionNotification) { info ->
+            if (info.number(AVAudioSessionInterruptionTypeKey) == AVAudioSessionInterruptionTypeBegan.toLong()) {
+                // Reported late, on waking up: nothing is interrupted now.
+                if (info.number(AVAudioSessionInterruptionWasSuspendedKey) == 1L) return@observe
+                log.debug { "interrupted" }
+                policy.begin(Cause.System)
+            } else {
+                val mayResume = (info.number(AVAudioSessionInterruptionOptionKey) ?: 0L) and AVAudioSessionInterruptionOptionShouldResume.toLong() != 0L
+                log.debug { "interruption over mayResume=$mayResume" }
+                policy.end(Cause.System, mayResume)
+            }
+        }
+        observe(AVAudioSessionRouteChangeNotification) { info ->
+            val gone = info.number(AVAudioSessionRouteChangeReasonKey) == AVAudioSessionRouteChangeReasonOldDeviceUnavailable.toLong()
+            val onSpeaker = session.currentRoute.outputs.any { (it as? AVAudioSessionPortDescription)?.portType == AVAudioSessionPortBuiltInSpeaker }
+            if (gone && onSpeaker) policy.onHeadphonesGone()
+        }
+        scope.launch { player.status.map { it.showsPause() }.distinctUntilChanged().collect { policy.onPlaying(it) } }
+        scope.launch { watchOtherSound() }
+    }
+
+    /** Reported only after two looks in a row, so a passing sound does not count. */
+    private suspend fun watchOtherSound() {
+        var seen = 0
+        while (true) {
+            delay(1_000)
+            if (session.secondaryAudioShouldBeSilencedHint) {
+                if (++seen == 2) {
+                    log.debug { "another app holds the sound" }
+                    policy.begin(Cause.OtherSound)
+                }
+            } else {
+                if (seen >= 2) policy.end(Cause.OtherSound)
+                seen = 0
+            }
+        }
+    }
+
+    private fun observe(name: String?, handler: (Map<Any?, *>) -> Unit) {
+        NSNotificationCenter.defaultCenter.addObserverForName(name, null, NSOperationQueue.mainQueue) { note ->
+            note?.userInfo?.let(handler)
+        }
+    }
+
+    private fun Map<Any?, *>.number(key: String?): Long? = (this[key] as? NSNumber)?.longLongValue ?: (this[key] as? Number)?.toLong()
+
+    override fun pause() {
+        log.debug { "pause" }
+        player.pause()
+    }
+
+    override fun resume() {
+        log.debug { "resume" }
+        takeSound()
+        player.play()
+    }
+
+    override fun setQuiet(quiet: Boolean) = player.setDucked(quiet)
+
+    /** iOS keeps an app awake in the background only while it plays: silence, mixed under the call. */
+    override fun stayAwake(on: Boolean) {
+        if (!on) {
+            if (silence == null) return
+            silence?.stop()
+            silence = null
+            takeSound()
+            return
+        }
+        if (silence != null) return
+        session.setCategory(AVAudioSessionCategoryPlayback, AVAudioSessionCategoryOptionMixWithOthers, null)
+        silence = AVAudioPlayer(silentWav(), null).apply {
+            numberOfLoops = -1
+            play()
+        }
+    }
+
+    /** Back to an ordinary music session, which also gets the lock screen's controls. */
+    private fun takeSound() {
+        session.setCategory(AVAudioSessionCategoryPlayback, error = null)
+        if (!session.setActive(true, error = null)) log.debug { "the sound is still taken" }
+    }
+}
+
+/** One second of 8 kHz mono silence. */
+@OptIn(ExperimentalForeignApi::class)
+private fun silentWav(): NSData {
+    val rate = 8_000
+    val data = rate * 2
+    val wav = ByteArray(44 + data)
+    fun text(at: Int, value: String) = value.encodeToByteArray().copyInto(wav, at)
+    fun number(at: Int, value: Int, bytes: Int) = repeat(bytes) { wav[at + it] = (value shr (8 * it)).toByte() }
+    text(0, "RIFF"); number(4, 36 + data, 4); text(8, "WAVEfmt ")
+    number(16, 16, 4); number(20, 1, 2); number(22, 1, 2); number(24, rate, 4); number(28, rate * 2, 4); number(32, 2, 2); number(34, 16, 2)
+    text(36, "data"); number(40, data, 4)
+    return wav.usePinned { NSData.create(bytes = it.addressOf(0), length = wav.size.toULong()) }
+}

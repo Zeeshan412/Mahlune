@@ -72,7 +72,7 @@ const INFLATE_STEP_BYTES: usize = 64 * 1024;
 /// Sealed frames of an earlier session that may still arrive before the peer's hello on a relay.
 const MAX_STALE_FRAMES: usize = 64;
 
-const KEY_LABEL: &str = "ymusic remote-play v1";
+const KEY_LABEL: &str = "mahlune remote-play v1";
 
 fn hmac_sha256(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
     let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key).expect("HMAC takes a key of any length");

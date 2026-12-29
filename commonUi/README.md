@@ -35,7 +35,7 @@ The shared Compose Multiplatform app UI (jvm + android; iOS later).
   playlist does the same through the Library's tab-row `AppBarSlot` (X · "N selected" · Select all · Remove from
   playlist · Remove from disk · Add to playlist · ⋮ Play / Queue next / Queue last); Remove from playlist asks first ("Remove N songs from playlist?"), the rest reuse the Songs tab's dialogs.
 
-- **SponsorBlock seam** — `ymusic.ui.sponsorblock`: `SponsorBlockApi` + `MockSponsorBlockApi` +
+- **SponsorBlock seam** — `mahlune.ui.sponsorblock`: `SponsorBlockApi` + `MockSponsorBlockApi` +
   SQLite cache/whitelist (`SponsorBlockStore`) + `SponsorBlockService` + `SponsorBlockCoordinator`
   (queue videoId → `Player.setSkipSegments`). The mock returns a 0–10s intro and a 60–75s mid-roll;
   swap `AppGraph`'s `sponsorBlockApi` for the real `/sponsorBlock/getSkipSegments` client when that
@@ -51,29 +51,29 @@ The shared Compose Multiplatform app UI (jvm + android; iOS later).
 
 - **Settings › Accounts** (`SettingsAccounts.kt`) — one group for both accounts and the scanner. The YouTube row
   (hidden in a guest launch) shows the avatar, channel name and email or handle and opens Discover's Library tab;
-  signed out it carries a Sign in pill and opens the shell's YouTube sign-in. The ymusic row (hidden while the ymix
-  service says ymix is off) shows the nickname and badge and opens `YmusicAccountDialog`, signed out or in. Link
+  signed out it carries a Sign in pill and opens the shell's YouTube sign-in. The mahlune row (hidden while the ymix
+  service says ymix is off) shows the nickname and badge and opens `MahluneAccountDialog`, signed out or in. Link
   devices (where the shell has a scanner) opens the camera at once and the QR decides what follows (`parseLinkQr`):
-  `ymusic-link:2:` sends the YouTube session as above, `ymusic-account:1:` signs the other device in to the ymusic
+  `mahlune-link:2:` sends the YouTube session as above, `mahlune-account:1:` signs the other device in to the mahlune
   account. Which account the phone must be signed in to is asked after the scan.
 
-- **ymusic QR sign-in** (`AccountLink.kt`, `YmusicQrSignIn.kt`) — Android TV only (where `AppGraph.api` exists):
-  the TV's ymusic sign-in page shows the QR beside the form ("Or sign in here"), two panes on the whole screen at most
+- **mahlune QR sign-in** (`AccountLink.kt`, `MahluneQrSignIn.kt`) — Android TV only (where `AppGraph.api` exists):
+  the TV's mahlune sign-in page shows the QR beside the form ("Or sign in here"), two panes on the whole screen at most
   880dp wide, focus on Back so no keyboard comes up. While the page is open a relay slot is open and the QR shows
-  `ymusic-account:1:<slot>|k=<key>|i=<installId>|p=<platform>|n=<device name, base64url>` with the same matching
+  `mahlune-account:1:<slot>|k=<key>|i=<installId>|p=<platform>|n=<device name, base64url>` with the same matching
   code as the YouTube QR (`DeviceLinkQrPanel`, shared with the shell's YouTube QR screen). Phones, tablets, iOS and
   desktop sign in with the form alone. The phone's Link devices
   confirm dialog names the device (`AppGraph.deviceName`: the model on Android, the host name on desktop; made one
   line of at most 40 code points before it goes into the QR, the service's rule) and the
   phone's nickname; Confirm asks for the device-owner unlock (`confirmDeviceOwner`, as the YouTube link does; a
   cancelled unlock sends nothing), then asks the account service for a session for that device
-  (`YmusicAccounts.createDeviceSession`; its `too_many`, 10 an hour per account, has its own sentence) and puts
+  (`MahluneAccounts.createDeviceSession`; its `too_many`, 10 an hour per account, has its own sentence) and puts
   `{"token":…}` in the slot under the QR's key. The waiting device
   polls, signs in with it (`signInWithToken`) and closes the slot. The phone's own token goes nowhere new and the
   relay sees ciphertext only; a session that could not be delivered is ended.
 
 - **Outside links** — shells hand every url they are opened with to `IncomingLinks.open` (Android VIEW intents for
-  youtube.com / youtu.be / ymusic.io / ymusicapp.com / `ymusic://`; desktop macOS + iOS `ymusic://` only — no
+  youtube.com / youtu.be / `mahlune://`; desktop macOS + iOS `mahlune://` only — no
   universal links, and Windows/Linux have no protocol registration or single-instance hand-off yet). `AppRoot`
   drains it and asks the engine (`resolveLink` → engine-js `yt/resolve-link`, which owns every YouTube url shape and
   the handle → channel lookup) what it opens: a video plays with its radio (or the link's playlist) in Now Playing,
@@ -182,7 +182,7 @@ The shared Compose Multiplatform app UI (jvm + android; iOS later).
   Get tickets and Buy me a coffee open only `SupportAppDialog`, which says to install or update it and leads to its Play
   page; the shop or the coffee page appears once the app answers.
   **Claim Premium** (`SupporterClaim.kt`, hosted by `App`): with that app installed, its Play license unclaimed at the
-  service (`POST /v1/legacy/check`), a prompt offers to claim Premium for the ymusic account, once one is signed in
+  service (`POST /v1/legacy/check`), a prompt offers to claim Premium for the mahlune account, once one is signed in
   (`/v1/legacy/claim`, then the same thank-you). With the app installed but too old to answer for its license, the
   prompt asks to update it on Google Play first, and the claim prompt follows once the updated app answers. "Not now"
   moves the offer to the account page; the answer is kept in `AppSettings.ymixSupporterClaim` until the app is
@@ -257,7 +257,7 @@ The shared Compose Multiplatform app UI (jvm + android; iOS later).
   (`YmixStationsUi.pages`): **My stations** (`YmixMyStations.kt`, signed in only) lists the account's stations from
   `YmixStations.mine` as ON AIR / OFF AIR / DRAFTS (an off-air one says why, `idle` included), and Create station.
   What the section holds of an account follows the signed-in one (`YmixStationsUi.accountId`, from
-  `YmusicAccounts.state`): a change of it empties `mine` before the screens keyed on it read it again, signing out keeps
+  `MahluneAccounts.state`): a change of it empties `mine` before the screens keyed on it read it again, signing out keeps
   the pages (a session that ends mid-edit loses no draft), and another account signing in closes the editors of the
   one before's saved stations. A page goes through `YmixStationsUi.close`, which stops what its editor was still
   reading (`StationEditor.close`). Edit on a station whose editor is open with unsaved edits brings that editor up
@@ -314,11 +314,11 @@ The shared Compose Multiplatform app UI (jvm + android; iOS later).
 - **Remote play** (`RemotePlay.kt`) — `YmixServices.remotePlay`, also `AppGraph.remotePlay`: one
   `:remote-play` `RemoteDevices` per ymix service, when the shell's `YmixClients` carries a `RemoteDevicesApi`.
   A TV or desktop (`!platformUsesTouch`) publishes itself, listens on the local network and serves the graph's
-  own player to its controllers, of one device at a time, while a ymusic account is signed in and `AppSettings.remoteControlAllowed` is on
+  own player to its controllers, of one device at a time, while a mahlune account is signed in and `AppSettings.remoteControlAllowed` is on
   (default on); once either turns false the listener closes and the record is withdrawn. While the desktop itself
   plays on a TV (`RemotePlayMode.playingOn`) it turns every controller away, and closes the ones attached as it
   starts. Its switch and the
-  "Controlled by …" line are on the ymusic account page (`RemoteControlPanel` through `LocalRemoteControl`). A
+  "Controlled by …" line are on the mahlune account page (`RemoteControlPanel` through `LocalRemoteControl`). A
   controller's command that puts a song up opens Now Playing there (`AppGraph.showNowPlaying`, the TV's full-screen
   player; an open dialog is left alone). Protocol: [`remote-play/README.md`](../remote-play/README.md).
 - **Play on TV** (`RemotePlayMode.kt`, `RemotePlayUi.kt`, `RoutedPlayer.kt`) — the controlling end
@@ -376,17 +376,17 @@ The shared Compose Multiplatform app UI (jvm + android; iOS later).
 
 - **Playlist transfer** (`PlaylistTransfer.kt`) — the Playlists tab's ⋮ menu: Import from device (shell
   `DevicePlaylistSource`; Android reads MediaStore playlists and keeps only members matching a Library item, merged
-  by name), Back up (`createDocument` → a `ymusic.playlists` v1 JSON of every user playlist's codes) and Restore
+  by name), Back up (`createDocument` → a `mahlune.playlists` v1 JSON of every user playlist's codes) and Restore
   (`openDocument` → Merge by name or Replace all, via `BetterMediaStore.restorePlaylists`). Smart playlists are
   never included. Each action hides when its `AppGraph` seam is null.
 
-- **Import from YMusic V3** (`LegacyImport.kt`, `LegacyImportUi.kt`; `AppGraph.legacyImportSource`, Android only, off in a
+- **Import from Mahlune V3** (`LegacyImport.kt`, `LegacyImportUi.kt`; `AppGraph.legacyImportSource`, Android only, off in a
   guest launch) — offered once at app start (`LegacyImportController.promptOnce`, until imported or dismissed; it waits
-  behind the update and Claim Premium prompts) and from Settings › Content while YMusic V3 is installed. The user picks
+  behind the update and Claim Premium prompts) and from Settings › Content while Mahlune V3 is installed. The user picks
   among the categories that have rows. Importing again adds what is missing and doubles nothing:
   - Top tracks (watch history, YouTube and local): the watch time of the two apps added up, and the later play
     (`PlayHistoryStore.merge`). `imported_watch_time` in `play-history.db` records what each song already brought, so
-    another import adds only what YMusic V3 has counted since, and a song deleted here stays deleted. Imported songs are
+    another import adds only what Mahlune V3 has counted since, and a song deleted here stays deleted. Imported songs are
     exempt from the 200-row limit. A video's saved card is only filled in, never replaced.
   - Playlists merge by name. A song is its Library item's `playlistCode`, else the code the file will get once it is
     scanned (video id, or size and duration), so it shows up when its folder joins the Library.
@@ -394,7 +394,7 @@ The shared Compose Multiplatform app UI (jvm + android; iOS later).
     that is neither in the Library nor from YouTube is dropped.
   - Searches go after the ones made here; SponsorBlock exceptions are added; a setting is copied only while unset here.
 
-  Then it lists the folders YMusic V3 used that the Library lacks. "Add folder" is the usual pick and scan, followed by
+  Then it lists the folders Mahlune V3 used that the Library lacks. "Add folder" is the usual pick and scan, followed by
   another import of the categories with local files.
 
 - **Custom feeds** (Home only: `FeedSession(customFeeds = …)`, a `CustomFeedSource` over `createCustomFeed` /
@@ -430,7 +430,7 @@ The shared Compose Multiplatform app UI (jvm + android; iOS later).
   - `:commonUi:generateStringTables` (`buildSrc/.../StringTables.kt`) turns those files into one UTF-8 table per locale,
     packed as `files/strings/<locale>`, and the `Res.string.*` / `Res.plurals.*` / `Res.array.*` accessors, each a
     position in the tables. Compose resources handles only the drawables.
-  - Read them with `io.ymusic.ui.strings.stringResource` / `getString` and siblings — `org.jetbrains.compose.resources`
+  - Read them with `io.mahlune.ui.strings.stringResource` / `getString` and siblings — `org.jetbrains.compose.resources`
     has functions of the same names, which don't take these accessors.
   - A new language needs its `values-*` folder, a `UiLanguages` entry and its rule in `strings/PluralCategory.kt`.
   - The `AppSettings.uiLanguage` setting drives `applyUiLocale` (expect/actual; JVM/Android set the default locale,

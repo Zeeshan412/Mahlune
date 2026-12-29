@@ -13,7 +13,7 @@ kotlin {
     }
 
     android {
-        namespace = "io.ymusic.remoteplay"
+        namespace = "io.mahlune.remoteplay"
         compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }

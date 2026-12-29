@@ -96,7 +96,7 @@ jobs:
         run: |
           set -euo pipefail
           app=app/iosApp/build/Release-iphoneos/iosApp.app
-          [ -x "$app/iosApp" ] && [ -d "$app/Frameworks/YMusicApp.framework" ] || { echo "incomplete app at $app" >&2; exit 1; }
+          [ -x "$app/iosApp" ] && [ -d "$app/Frameworks/MahluneApp.framework" ] || { echo "incomplete app at $app" >&2; exit 1; }
           mkdir -p ipa/Payload dist
           cp -R "$app" ipa/Payload/
           (cd ipa && zip -qry ../dist/Mahlune.ipa Payload)

@@ -11,8 +11,8 @@ val composeResources = layout.projectDirectory.dir("src/commonMain/composeResour
 
 val generateStringTables by tasks.registering(GenerateStringTables::class) {
     valuesFiles.from(fileTree(composeResources) { include("values*/*.xml") })
-    resPackage.set("io.ymusic.ui.resources")
-    runtimePackage.set("io.ymusic.ui.strings")
+    resPackage.set("io.mahlune.ui.resources")
+    runtimePackage.set("io.mahlune.ui.strings")
     tablesDir.set(layout.buildDirectory.dir("generated/strings/tables"))
     kotlinDir.set(layout.buildDirectory.dir("generated/strings/kotlin"))
 }
@@ -25,7 +25,7 @@ val stageComposeResources by tasks.registering(Sync::class) {
 }
 
 compose.resources {
-    packageOfResClass = "io.ymusic.ui.resources"
+    packageOfResClass = "io.mahlune.ui.resources"
     // The shells reuse the brand assets (desktop window icon).
     publicResClass = true
     customDirectory("commonMain", layout.dir(stageComposeResources.map { it.destinationDir }))
@@ -42,7 +42,7 @@ kotlin {
     }
 
     android {
-        namespace = "io.ymusic.ui"
+        namespace = "io.mahlune.ui"
         compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -72,7 +72,7 @@ kotlin {
                 api(project(":settings"))
                 implementation(project(":projectCommon"))
                 api(project(":remote-config")) // StatUsage rides AppGraph
-                api(project(":ymusic-account")) // YmusicAccounts rides AppGraph
+                api(project(":mahlune-account")) // MahluneAccounts rides AppGraph
                 api(project(":ymix")) // YmixRoom rides AppGraph
                 api(project(":remote-play")) // RemoteDevices rides AppGraph
 

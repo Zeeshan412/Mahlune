@@ -49,10 +49,10 @@ static void register_js_event(JNIEnv *env)
     jobject obj;
     if (g_js_bridge)
         return;
-    cls = (*env)->FindClass(env, "io/ymusic/mse/MseJsEventBridge");
+    cls = (*env)->FindClass(env, "io/mahlune/mse/MseJsEventBridge");
     if (!cls)
         return;
-    inst = (*env)->GetStaticFieldID(env, cls, "INSTANCE", "Lio/ymusic/mse/MseJsEventBridge;");
+    inst = (*env)->GetStaticFieldID(env, cls, "INSTANCE", "Lio/mahlune/mse/MseJsEventBridge;");
     if (!inst) {
         (*env)->DeleteLocalRef(env, cls);
         return;
@@ -102,10 +102,10 @@ static void register_log(JNIEnv *env)
     jobject obj;
     if (g_log_bridge)
         return;
-    cls = (*env)->FindClass(env, "io/ymusic/mse/MseLogBridge");
+    cls = (*env)->FindClass(env, "io/mahlune/mse/MseLogBridge");
     if (!cls)
         return;
-    inst = (*env)->GetStaticFieldID(env, cls, "INSTANCE", "Lio/ymusic/mse/MseLogBridge;");
+    inst = (*env)->GetStaticFieldID(env, cls, "INSTANCE", "Lio/mahlune/mse/MseLogBridge;");
     if (!inst) {
         (*env)->DeleteLocalRef(env, cls);
         return;
@@ -169,7 +169,7 @@ static void on_prog(void *user, double pos, double dur, int w, int h)
 #ifdef __ANDROID__
 /* Android: create/destroy wrap the host with its Kotlin MseAudioOutput, so the raw calls get their own names. */
 JNIEXPORT jlong JNICALL
-Java_io_ymusic_mse_MseHostNative_createHost(JNIEnv *env, jclass cls)
+Java_io_mahlune_mse_MseHostNative_createHost(JNIEnv *env, jclass cls)
 {
     (void)cls;
     (*env)->GetJavaVM(env, &g_jvm);
@@ -179,7 +179,7 @@ Java_io_ymusic_mse_MseHostNative_createHost(JNIEnv *env, jclass cls)
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_destroyHost(JNIEnv *env, jclass cls, jlong handle)
+Java_io_mahlune_mse_MseHostNative_destroyHost(JNIEnv *env, jclass cls, jlong handle)
 {
     (void)env;
     (void)cls;
@@ -187,7 +187,7 @@ Java_io_ymusic_mse_MseHostNative_destroyHost(JNIEnv *env, jclass cls, jlong hand
 }
 
 JNIEXPORT jint JNICALL
-Java_io_ymusic_mse_MseHostNative_audioSessionId(JNIEnv *env, jclass cls, jlong handle)
+Java_io_mahlune_mse_MseHostNative_audioSessionId(JNIEnv *env, jclass cls, jlong handle)
 {
     (void)env;
     (void)cls;
@@ -195,7 +195,7 @@ Java_io_ymusic_mse_MseHostNative_audioSessionId(JNIEnv *env, jclass cls, jlong h
 }
 
 JNIEXPORT jstring JNICALL
-Java_io_ymusic_mse_MseHostNative_videoFailure(JNIEnv *env, jclass cls, jlong handle)
+Java_io_mahlune_mse_MseHostNative_videoFailure(JNIEnv *env, jclass cls, jlong handle)
 {
     char reason[128];
     (void)cls;
@@ -205,7 +205,7 @@ Java_io_ymusic_mse_MseHostNative_videoFailure(JNIEnv *env, jclass cls, jlong han
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_dacAttach(JNIEnv *env, jclass cls, jlong handle, jboolean attached)
+Java_io_mahlune_mse_MseHostNative_dacAttach(JNIEnv *env, jclass cls, jlong handle, jboolean attached)
 {
     (void)env;
     (void)cls;
@@ -213,7 +213,7 @@ Java_io_ymusic_mse_MseHostNative_dacAttach(JNIEnv *env, jclass cls, jlong handle
 }
 
 JNIEXPORT jint JNICALL
-Java_io_ymusic_mse_MseHostNative_dacPoll(JNIEnv *env, jclass cls, jlong handle, jobject dst, jint cap,
+Java_io_mahlune_mse_MseHostNative_dacPoll(JNIEnv *env, jclass cls, jlong handle, jobject dst, jint cap,
                                          jint waitMs, jintArray state)
 {
     int st[MSE_DAC_STATE_N];
@@ -234,7 +234,7 @@ Java_io_ymusic_mse_MseHostNative_dacPoll(JNIEnv *env, jclass cls, jlong handle, 
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_dacReport(JNIEnv *env, jclass cls, jlong handle, jint gen, jlong position,
+Java_io_mahlune_mse_MseHostNative_dacReport(JNIEnv *env, jclass cls, jlong handle, jint gen, jlong position,
                                            jlong written, jboolean pending, jlong bufferUs)
 {
     (void)env;
@@ -243,7 +243,7 @@ Java_io_ymusic_mse_MseHostNative_dacReport(JNIEnv *env, jclass cls, jlong handle
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_dacSession(JNIEnv *env, jclass cls, jlong handle, jint session)
+Java_io_mahlune_mse_MseHostNative_dacSession(JNIEnv *env, jclass cls, jlong handle, jint session)
 {
     (void)env;
     (void)cls;
@@ -251,7 +251,7 @@ Java_io_ymusic_mse_MseHostNative_dacSession(JNIEnv *env, jclass cls, jlong handl
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_setDecoderCaps(JNIEnv *env, jclass cls, jintArray rows)
+Java_io_mahlune_mse_MseHostNative_setDecoderCaps(JNIEnv *env, jclass cls, jintArray rows)
 {
     jsize n;
     jint *v;
@@ -284,7 +284,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved)
 }
 
 JNIEXPORT jlong JNICALL
-Java_io_ymusic_mse_MseHostNative_vtable(JNIEnv *env, jclass cls)
+Java_io_mahlune_mse_MseHostNative_vtable(JNIEnv *env, jclass cls)
 {
     (void)env;
     (void)cls;
@@ -292,7 +292,7 @@ Java_io_ymusic_mse_MseHostNative_vtable(JNIEnv *env, jclass cls)
 }
 
 JNIEXPORT jlong JNICALL
-Java_io_ymusic_mse_MseHostNative_create(JNIEnv *env, jclass cls)
+Java_io_mahlune_mse_MseHostNative_create(JNIEnv *env, jclass cls)
 {
     (void)cls;
     (*env)->GetJavaVM(env, &g_jvm);
@@ -302,7 +302,7 @@ Java_io_ymusic_mse_MseHostNative_create(JNIEnv *env, jclass cls)
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_destroy(JNIEnv *env, jclass cls, jlong handle)
+Java_io_mahlune_mse_MseHostNative_destroy(JNIEnv *env, jclass cls, jlong handle)
 {
     MseHost *h = (MseHost *)(intptr_t)handle;
     (void)cls;
@@ -313,7 +313,7 @@ Java_io_ymusic_mse_MseHostNative_destroy(JNIEnv *env, jclass cls, jlong handle)
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_setSink(JNIEnv *env, jclass cls, jlong handle, jobject sink)
+Java_io_mahlune_mse_MseHostNative_setSink(JNIEnv *env, jclass cls, jlong handle, jobject sink)
 {
     MseHost *h = (MseHost *)(intptr_t)handle;
     JniSink *s;
@@ -333,7 +333,7 @@ Java_io_ymusic_mse_MseHostNative_setSink(JNIEnv *env, jclass cls, jlong handle, 
 }
 
 JNIEXPORT jint JNICALL
-Java_io_ymusic_mse_MseHostNative_frames(JNIEnv *env, jclass cls, jlong handle)
+Java_io_mahlune_mse_MseHostNative_frames(JNIEnv *env, jclass cls, jlong handle)
 {
     (void)env;
     (void)cls;
@@ -341,7 +341,7 @@ Java_io_ymusic_mse_MseHostNative_frames(JNIEnv *env, jclass cls, jlong handle)
 }
 
 JNIEXPORT jint JNICALL
-Java_io_ymusic_mse_MseHostNative_droppedFrames(JNIEnv *env, jclass cls, jlong handle)
+Java_io_mahlune_mse_MseHostNative_droppedFrames(JNIEnv *env, jclass cls, jlong handle)
 {
     (void)env;
     (void)cls;
@@ -349,7 +349,7 @@ Java_io_ymusic_mse_MseHostNative_droppedFrames(JNIEnv *env, jclass cls, jlong ha
 }
 
 JNIEXPORT jstring JNICALL
-Java_io_ymusic_mse_MseHostNative_videoDecoder(JNIEnv *env, jclass cls, jlong handle)
+Java_io_mahlune_mse_MseHostNative_videoDecoder(JNIEnv *env, jclass cls, jlong handle)
 {
     char buf[48];
     (void)cls;
@@ -358,7 +358,7 @@ Java_io_ymusic_mse_MseHostNative_videoDecoder(JNIEnv *env, jclass cls, jlong han
 }
 
 JNIEXPORT jlong JNICALL
-Java_io_ymusic_mse_MseHostNative_samplesPlayed(JNIEnv *env, jclass cls, jlong handle)
+Java_io_mahlune_mse_MseHostNative_samplesPlayed(JNIEnv *env, jclass cls, jlong handle)
 {
     (void)env;
     (void)cls;
@@ -366,7 +366,7 @@ Java_io_ymusic_mse_MseHostNative_samplesPlayed(JNIEnv *env, jclass cls, jlong ha
 }
 
 JNIEXPORT jint JNICALL
-Java_io_ymusic_mse_MseHostNative_copyFrameBytes(JNIEnv *env, jclass cls, jlong handle, jint afterGen, jintArray meta, jbyteArray dest)
+Java_io_mahlune_mse_MseHostNative_copyFrameBytes(JNIEnv *env, jclass cls, jlong handle, jint afterGen, jintArray meta, jbyteArray dest)
 {
     int w = 0, ht = 0, gen = 0, need, n;
     jbyte *dst;
@@ -394,7 +394,7 @@ Java_io_ymusic_mse_MseHostNative_copyFrameBytes(JNIEnv *env, jclass cls, jlong h
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_setVolume(JNIEnv *env, jclass cls, jlong handle, jfloat vol)
+Java_io_mahlune_mse_MseHostNative_setVolume(JNIEnv *env, jclass cls, jlong handle, jfloat vol)
 {
     (void)env;
     (void)cls;
@@ -402,7 +402,7 @@ Java_io_ymusic_mse_MseHostNative_setVolume(JNIEnv *env, jclass cls, jlong handle
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_setSpeed(JNIEnv *env, jclass cls, jlong handle, jfloat speed, jfloat tempo)
+Java_io_mahlune_mse_MseHostNative_setSpeed(JNIEnv *env, jclass cls, jlong handle, jfloat speed, jfloat tempo)
 {
     (void)env;
     (void)cls;
@@ -410,7 +410,7 @@ Java_io_ymusic_mse_MseHostNative_setSpeed(JNIEnv *env, jclass cls, jlong handle,
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_setPitch(JNIEnv *env, jclass cls, jlong handle, jfloat pitch)
+Java_io_mahlune_mse_MseHostNative_setPitch(JNIEnv *env, jclass cls, jlong handle, jfloat pitch)
 {
     (void)env;
     (void)cls;
@@ -418,7 +418,7 @@ Java_io_ymusic_mse_MseHostNative_setPitch(JNIEnv *env, jclass cls, jlong handle,
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_setEq(JNIEnv *env, jclass cls, jlong handle, jfloatArray bands)
+Java_io_mahlune_mse_MseHostNative_setEq(JNIEnv *env, jclass cls, jlong handle, jfloatArray bands)
 {
     float tmp[10];
     jsize n;
@@ -434,7 +434,7 @@ Java_io_ymusic_mse_MseHostNative_setEq(JNIEnv *env, jclass cls, jlong handle, jf
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_setBass(JNIEnv *env, jclass cls, jlong handle, jfloat db)
+Java_io_mahlune_mse_MseHostNative_setBass(JNIEnv *env, jclass cls, jlong handle, jfloat db)
 {
     (void)env;
     (void)cls;
@@ -442,7 +442,7 @@ Java_io_ymusic_mse_MseHostNative_setBass(JNIEnv *env, jclass cls, jlong handle, 
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_setVirtualizer(JNIEnv *env, jclass cls, jlong handle, jfloat width)
+Java_io_mahlune_mse_MseHostNative_setVirtualizer(JNIEnv *env, jclass cls, jlong handle, jfloat width)
 {
     (void)env;
     (void)cls;
@@ -450,7 +450,7 @@ Java_io_ymusic_mse_MseHostNative_setVirtualizer(JNIEnv *env, jclass cls, jlong h
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_setPreamp(JNIEnv *env, jclass cls, jlong handle, jfloat db)
+Java_io_mahlune_mse_MseHostNative_setPreamp(JNIEnv *env, jclass cls, jlong handle, jfloat db)
 {
     (void)env;
     (void)cls;
@@ -458,7 +458,7 @@ Java_io_ymusic_mse_MseHostNative_setPreamp(JNIEnv *env, jclass cls, jlong handle
 }
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_setVideoHidden(JNIEnv *env, jclass cls, jlong handle, jboolean hidden)
+Java_io_mahlune_mse_MseHostNative_setVideoHidden(JNIEnv *env, jclass cls, jlong handle, jboolean hidden)
 {
     (void)env;
     (void)cls;
@@ -466,7 +466,7 @@ Java_io_ymusic_mse_MseHostNative_setVideoHidden(JNIEnv *env, jclass cls, jlong h
 }
 
 JNIEXPORT jint JNICALL
-Java_io_ymusic_mse_MseHostNative_pcmLevels(JNIEnv *env, jclass cls, jlong handle, jfloatArray out)
+Java_io_mahlune_mse_MseHostNative_pcmLevels(JNIEnv *env, jclass cls, jlong handle, jfloatArray out)
 {
     float tmp[64];
     jsize n;
@@ -484,7 +484,7 @@ Java_io_ymusic_mse_MseHostNative_pcmLevels(JNIEnv *env, jclass cls, jlong handle
 }
 
 JNIEXPORT jint JNICALL
-Java_io_ymusic_mse_MseHostNative_pcmWave(JNIEnv *env, jclass cls, jlong handle, jfloatArray out)
+Java_io_mahlune_mse_MseHostNative_pcmWave(JNIEnv *env, jclass cls, jlong handle, jfloatArray out)
 {
     float tmp[AFX_WAVE_MAX];
     jsize n;
@@ -502,7 +502,7 @@ Java_io_ymusic_mse_MseHostNative_pcmWave(JNIEnv *env, jclass cls, jlong handle, 
 }
 
 JNIEXPORT jboolean JNICALL
-Java_io_ymusic_mse_MseHostNative_videoSize(JNIEnv *env, jclass cls, jlong handle, jintArray outWh)
+Java_io_mahlune_mse_MseHostNative_videoSize(JNIEnv *env, jclass cls, jlong handle, jintArray outWh)
 {
     int w = 0, ht = 0;
     jint wh[2];
@@ -519,7 +519,7 @@ Java_io_ymusic_mse_MseHostNative_videoSize(JNIEnv *env, jclass cls, jlong handle
 
 #ifndef __ANDROID__
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_bindPresenter(JNIEnv *env, jclass cls, jlong handle, jlong presenter)
+Java_io_mahlune_mse_MseHostNative_bindPresenter(JNIEnv *env, jclass cls, jlong handle, jlong presenter)
 {
     (void)env;
     (void)cls;
@@ -532,7 +532,7 @@ Java_io_ymusic_mse_MseHostNative_bindPresenter(JNIEnv *env, jclass cls, jlong ha
 #include <android/native_window_jni.h>
 
 JNIEXPORT void JNICALL
-Java_io_ymusic_mse_MseHostNative_setVideoSurface(JNIEnv *env, jclass cls, jlong handle, jobject surface)
+Java_io_mahlune_mse_MseHostNative_setVideoSurface(JNIEnv *env, jclass cls, jlong handle, jobject surface)
 {
     MseHost *h = (MseHost *)(intptr_t)handle;
     ANativeWindow *win = NULL;

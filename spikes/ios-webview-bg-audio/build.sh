@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds two simulator .app variants of the spike:
-#   BgAudioSpike      (com.ymusic.bgspike)      - UIBackgroundModes: audio
-#   BgAudioSpikeNoBG  (com.ymusic.bgspike.nobg) - no background modes
+#   BgAudioSpike      (com.mahlune.bgspike)      - UIBackgroundModes: audio
+#   BgAudioSpikeNoBG  (com.mahlune.bgspike.nobg) - no background modes
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -30,5 +30,5 @@ build_variant() { # NAME BUNDLE_ID URL_SCHEME BG_MODES_XML
 }
 
 BGXML='<key>UIBackgroundModes</key><array><string>audio</string></array>'
-build_variant BgAudioSpike com.ymusic.bgspike bgspike "$BGXML"
-build_variant BgAudioSpikeNoBG com.ymusic.bgspike.nobg bgspike2 ""
+build_variant BgAudioSpike com.mahlune.bgspike bgspike "$BGXML"
+build_variant BgAudioSpikeNoBG com.mahlune.bgspike.nobg bgspike2 ""

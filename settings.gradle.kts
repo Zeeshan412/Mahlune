@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "YMusicV4"
+rootProject.name = "Mahlune"
 
 include(":commonUi")
 include(":image-loader")
@@ -47,9 +47,9 @@ include(":playground")
 include(":playground-android")
 include(":settings")
 include(":remote-config")
-include(":ymusic-account")
+include(":mahlune-account")
 include(":ymix")
 include(":remote-play")
 include(":telemetry")
 include(":log-store")
-// includeBuild("YMusicLegacy")
+// includeBuild("MahluneLegacy")

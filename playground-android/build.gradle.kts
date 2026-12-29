@@ -5,10 +5,10 @@ plugins {
 }
 
 android {
-    namespace = "io.ymusic.playground.app"
+    namespace = "io.mahlune.playground.app"
     compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
     defaultConfig {
-        applicationId = "io.ymusic.playground"
+        applicationId = "io.mahlune.playground"
         minSdk = Versions.minSdk
         targetSdk = Versions.targetSdk
         versionCode = 1

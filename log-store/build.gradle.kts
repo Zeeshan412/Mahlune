@@ -11,7 +11,7 @@ plugins {
 sqldelight {
     databases {
         create("LogDatabase") {
-            packageName.set("io.ymusic.logstore.db")
+            packageName.set("io.mahlune.logstore.db")
         }
     }
 }
@@ -22,7 +22,7 @@ kotlin {
     }
 
     android {
-        namespace = "io.ymusic.logstore"
+        namespace = "io.mahlune.logstore"
         compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }

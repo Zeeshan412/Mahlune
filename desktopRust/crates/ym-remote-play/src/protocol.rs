@@ -1,4 +1,4 @@
-//! The messages inside the sealed frames, as YMusicV4's `remote-play/README.md` specifies them. Every message is a
+//! The messages inside the sealed frames, as Mahlune's `remote-play/README.md` specifies them. Every message is a
 //! JSON object with a type "t"; a type or a field this build does not know is skipped.
 
 use std::collections::{HashMap, HashSet};

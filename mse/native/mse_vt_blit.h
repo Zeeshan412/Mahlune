@@ -1,5 +1,5 @@
-#ifndef YMUSIC_MSE_VT_BLIT_H
-#define YMUSIC_MSE_VT_BLIT_H
+#ifndef MAHLUNE_MSE_VT_BLIT_H
+#define MAHLUNE_MSE_VT_BLIT_H
 
 #ifdef __APPLE__
 

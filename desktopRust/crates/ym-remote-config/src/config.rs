@@ -118,7 +118,7 @@ impl RemoteConfigData {
             .unwrap_or_default()
     }
 
-    /// The ymix service's base url (an `https://` origin): ymusic accounts, ymix rooms and the ymix
+    /// The ymix service's base url (an `https://` origin): mahlune accounts, ymix rooms and the ymix
     /// store; `None` = no ymix (the JVM `ymixUrl`).
     pub fn ymix_url(&self) -> Option<String> {
         self.feature("ymixUrl").and_then(Value::as_str).map(str::trim).filter(|url| !url.is_empty()).map(str::to_owned)

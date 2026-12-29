@@ -1,7 +1,7 @@
-YMusicLegacy/
+MahluneLegacy/
 temp/
 build/
 **/build/
 **/node_modules/
-ymusic-android/
+mahlune-android/
 quickjs/native/quickjs/

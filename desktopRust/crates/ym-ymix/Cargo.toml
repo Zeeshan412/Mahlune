@@ -8,7 +8,7 @@ publish.workspace = true
 [dependencies]
 ym-common = { path = "../ym-common" }
 ym-settings = { path = "../ym-settings" }
-ym-ymusic-account = { path = "../ym-ymusic-account" }
+ym-mahlune-account = { path = "../ym-mahlune-account" }
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

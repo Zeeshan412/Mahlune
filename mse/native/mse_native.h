@@ -1,5 +1,5 @@
-#ifndef YMUSIC_MSE_NATIVE_H
-#define YMUSIC_MSE_NATIVE_H
+#ifndef MAHLUNE_MSE_NATIVE_H
+#define MAHLUNE_MSE_NATIVE_H
 
 #include <stddef.h>
 #include <stdint.h>

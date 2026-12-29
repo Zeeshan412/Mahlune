@@ -3,7 +3,7 @@
 Module detail for the one-line summary in the root [`AGENTS.md`](../AGENTS.md). This file is the protocol's
 specification of record: another client (the Rust desktop app) is written from it.
 
-Remote play lets one device of a ymusic account control playback on another device signed in to the same account:
+Remote play lets one device of a mahlune account control playback on another device signed in to the same account:
 a phone picks "play on my TV" and from then on its play actions happen on the TV.
 
 - The **host** (a TV or desktop) owns playback. Its `Player` and queue are the truth.
@@ -36,14 +36,14 @@ No UI lives here. The module has no Compose dependency.
 | `RemoteCommand`, `RemoteRefusalReason`, `RemoteRefusal` | Wire names of commands and refusal reasons; a refused command as the UI hears it. |
 
 `commonUi`'s `RemotePlay` (on `AppGraph.remotePlay`) owns one `RemoteDevices` per account service. On a TV or desktop
-it publishes while a ymusic account is signed in and `AppSettings.remoteControlAllowed` is on (default on), and
+it publishes while a mahlune account is signed in and `AppSettings.remoteControlAllowed` is on (default on), and
 withdraws (`unpublish()`) when either turns false. On a phone or a computer, `RemotePlayMode` (on
 `AppGraph.remotePlayMode`) is "Play on TV": it lists the devices (a computer only the TVs), connects, and hands
 `RemoteDevices.player` to the app's routed player. A computer is both ends at once.
 
 ## Service
 
-Base url: the ymix service's. Every call carries `Authorization: Bearer <ymusic session token>`.
+Base url: the ymix service's. Every call carries `Authorization: Bearer <mahlune session token>`.
 
 | Call | Body → answer |
 |---|---|
@@ -203,7 +203,7 @@ skipped while waiting for it.
 ```
 shared  = ECDH(own private key, peer public key)          the X coordinate, 32 bytes
 master  = HMAC-SHA256(key = record key,
-                      "ymusic remote-play v1" ‖ shared ‖ nonce_c ‖ nonce_h ‖ pub_c ‖ pub_h
+                      "mahlune remote-play v1" ‖ shared ‖ nonce_c ‖ nonce_h ‖ pub_c ‖ pub_h
                       ‖ SHA-256(hello_c) ‖ SHA-256(hello_h))
 c2h_enc = HMAC-SHA256(key = master, "c2h enc")            controller → host
 c2h_mac = HMAC-SHA256(key = master, "c2h mac")
@@ -316,7 +316,7 @@ nothing.
 ### One controller at a time
 
 One device controls a host at a time. Two connections whose `hi` carries the same `id` are one device; a connection
-with no `id` is a device of its own. The apps send the ymusic account's install id (`YmusicAccounts.installId`, the
+with no `id` is a device of its own. The apps send the mahlune account's install id (`MahluneAccounts.installId`, the
 `x-install-id` the service knows), which stays through restarts and sign-ins.
 
 - A controller of another device than the one attached is never attached: the host answers its first sealed message
@@ -591,7 +591,7 @@ peer of the older generation cannot parse at all. A new message, command, field 
   everything in the list above.
 - No common version (`min` of one above `v` of the other): each end sees it from the other's hello and closes; no
   sealed frame is sent. A controller reports it as `Lost(UpdateDevice)` when the host is the old one and
-  `Lost(UpdateThis)` when it is itself, and the app says "Update YMusic on <device>" or "Update YMusic on this
+  `Lost(UpdateThis)` when it is itself, and the app says "Update Mahlune on <device>" or "Update Mahlune on this
   phone". A host only logs it.
 - A controller reads the same from the record before it connects (`RemoteDevice.versionGap`): the picker says it on
   the device's row and the device is not dialled.

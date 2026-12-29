@@ -13,7 +13,7 @@ plugins {
 sqldelight {
     databases {
         create("MediaStoreDatabase") {
-            packageName.set("io.ymusic.mediastore.db")
+            packageName.set("io.mahlune.mediastore.db")
             // .sq lives in src/commonMain/sqldelight — one shared schema for every platform.
         }
     }
@@ -27,7 +27,7 @@ kotlin {
     }
 
     android {
-        namespace = "io.ymusic.mediastore"
+        namespace = "io.mahlune.mediastore"
         compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }

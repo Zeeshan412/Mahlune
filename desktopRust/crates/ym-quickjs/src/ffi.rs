@@ -1,4 +1,4 @@
-//! Raw bindings to `quickjs/native/quickjs_native.h` in the YMusicV4 checkout.
+//! Raw bindings to `quickjs/native/quickjs_native.h` in the Mahlune checkout.
 
 use std::ffi::{c_char, c_int, c_void};
 

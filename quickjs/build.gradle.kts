@@ -88,7 +88,7 @@ kotlin {
     }
 
     android {
-        namespace = "io.ymusic.quickjs"
+        namespace = "io.mahlune.quickjs"
         compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         // Extract the .so to disk so System.loadLibrary always finds a real file.
@@ -342,10 +342,10 @@ val generateTestEngineJs by tasks.registering {
         val parts = chunks.mapIndexed { i, chunk ->
             "private const val TEST_ENGINE_JS_$i: String = \"${escape(chunk)}\""
         }
-        val dir = testEngineJsKtDir.get().asFile.resolve("ymusic/quickjs").apply { mkdirs() }
+        val dir = testEngineJsKtDir.get().asFile.resolve("mahlune/quickjs").apply { mkdirs() }
         dir.resolve("TestEngineJs.kt").writeText(
             """
-            |package io.ymusic.quickjs
+            |package io.mahlune.quickjs
             |
             |// GENERATED — do not edit. The :engine-js bundle, for tests only.
             |${parts.joinToString("\n|")}

@@ -1,12 +1,12 @@
 # QuickJS JNI bridge: quickjs_jni.c resolves the class and these members BY NAME
 # (FindClass / GetStaticMethodID / the exception ctor) — renaming any of them breaks
 # every engine callback at runtime.
--keep class io.ymusic.quickjs.QuickJsNative { *; }
--keep class io.ymusic.quickjs.QuickJsException { <init>(java.lang.String); }
+-keep class io.mahlune.quickjs.QuickJsNative { *; }
+-keep class io.mahlune.quickjs.QuickJsException { <init>(java.lang.String); }
 
 # mse_host_jni.c FindClass / INSTANCE / fire — C OnEnded hops here.
--keep class io.ymusic.mse.MseJsEventBridge { *; }
--keep class io.ymusic.mse.MseLogBridge { *; }
+-keep class io.mahlune.mse.MseJsEventBridge { *; }
+-keep class io.mahlune.mse.MseLogBridge { *; }
 
 # WebView page JS calls bridge methods through addJavascriptInterface.
 -keepclassmembers class * {

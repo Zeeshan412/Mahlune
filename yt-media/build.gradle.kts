@@ -12,7 +12,7 @@ plugins {
 sqldelight {
     databases {
         create("SegmentDatabase") {
-            packageName.set("io.ymusic.ytmedia.db")
+            packageName.set("io.mahlune.ytmedia.db")
         }
     }
 }
@@ -23,7 +23,7 @@ kotlin {
     }
 
     android {
-        namespace = "io.ymusic.ytmedia"
+        namespace = "io.mahlune.ytmedia"
         compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }

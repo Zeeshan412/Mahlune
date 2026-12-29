@@ -170,7 +170,7 @@ kotlin {
     }
 
     android {
-        namespace = "io.ymusic.mse"
+        namespace = "io.mahlune.mse"
         compileSdk { version = release(Versions.compileSdk) { minorApiLevel = Versions.compileSdkMinor } }
         minSdk = Versions.minSdk
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -341,7 +341,7 @@ val stageAndroidJni by tasks.registering {
     doLast {
         val ndk = ndkDir ?: error("Android NDK not found (set ANDROID_HOME with an installed NDK)")
         val toolchain = File(ndk, "build/cmake/android.toolchain.cmake")
-        val root = ffmpegBuildDir ?: error("ffmpeg-build not found next to YMusicV4-mse")
+        val root = ffmpegBuildDir ?: error("ffmpeg-build not found next to Mahlune-mse")
         val sharedMissing = mseAndroidAbis.filter { abi ->
             val prefix = File(root, "out/android-$abi")
             prefix.resolve("include").isDirectory &&

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ym_ymusic_account::YmusicAccounts;
+use ym_mahlune_account::MahluneAccounts;
 
 use crate::api::{HttpYmixApi, YmixApi, YmixError, YmixRefusal, YmixResult};
 use crate::models::YmixPage;
@@ -16,15 +16,15 @@ const MAX_QUERY_CODE_POINTS: usize = 100;
 /// Stations over REST (docs/ymix/station-protocol.md; the JVM `YmixStations`): browsing them, liking them,
 /// and the creator's own. Listening goes through [`YmixRoom::join`] with the station's id. Browsing sends
 /// the session when there is one; the creator's calls and likes need it, and an `unauthorized` answer ends
-/// it ([`YmusicAccounts::session_ended`]).
+/// it ([`MahluneAccounts::session_ended`]).
 pub struct YmixStations<Api = HttpYmixApi> {
     api: Api,
-    accounts: Option<Arc<YmusicAccounts>>,
+    accounts: Option<Arc<MahluneAccounts>>,
     room: Arc<YmixRoom<Api>>,
 }
 
 impl<Api: YmixApi + 'static> YmixStations<Api> {
-    pub fn new(api: Api, accounts: Option<Arc<YmusicAccounts>>, room: Arc<YmixRoom<Api>>) -> Self {
+    pub fn new(api: Api, accounts: Option<Arc<MahluneAccounts>>, room: Arc<YmixRoom<Api>>) -> Self {
         Self { api, accounts, room }
     }
 

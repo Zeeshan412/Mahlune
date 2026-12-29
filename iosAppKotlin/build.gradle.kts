@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// The YMusic service the shell talks to: remote.config.url, or the local dev server with
+// The Mahlune service the shell talks to: remote.config.url, or the local dev server with
 // -PuseLocalServerIp (buildSrc LocalIp.kt / UpdateSigning.kt — same rules as Android and desktop).
 val generateIosBuildConfig by tasks.registering {
     val url = remoteConfigUrl()
@@ -19,13 +19,13 @@ val generateIosBuildConfig by tasks.registering {
     inputs.property("updateRepository", updateRepository)
     outputs.dir(outDir)
     doLast {
-        val file = outDir.get().asFile.resolve("io/ymusic/ios/BuildConfig.kt")
+        val file = outDir.get().asFile.resolve("io/mahlune/ios/BuildConfig.kt")
         file.parentFile.mkdirs()
         file.writeText(
             """
-            package io.ymusic.ios
+            package io.mahlune.ios
 
-            // Base url of the YMusic service. Empty = no request, compiled-in defaults.
+            // Base url of the Mahlune service. Empty = no request, compiled-in defaults.
             internal const val REMOTE_CONFIG_URL = "$url"
 
             // The ymix server on this machine with -PuseLocalServerIp, in place of remote config's ymixUrl ("" otherwise).
@@ -44,12 +44,12 @@ val generateIosBuildConfig by tasks.registering {
 /**
  * The iOS product shell over :commonUi — the composition-root peer of :androidApp / :desktopApp.
  * Builds the AppGraph (engine manager, player facade, cookie jar, settings) and produces the
- * `YMusicApp` framework the Xcode project embeds; `MainViewController()` is the Swift entry point.
+ * `MahluneApp` framework the Xcode project embeds; `MainViewController()` is the Swift entry point.
  */
 kotlin {
     withComposeIosTargets {
         binaries.framework {
-            baseName = "YMusicApp"
+            baseName = "MahluneApp"
             isStatic = false
             linkerOpts("-framework", "MediaPlayer")
             linkerOpts("-framework", "LocalAuthentication")
