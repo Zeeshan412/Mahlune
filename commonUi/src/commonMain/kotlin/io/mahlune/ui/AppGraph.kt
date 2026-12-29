@@ -64,6 +64,7 @@ const val PlaybackVolumeKey = "player.volume"
 const val PlaybackSpeedKey = "player.speed"
 const val PlaybackPitchKey = "player.pitch"
 const val PlaybackEqKey = "player.eq"
+const val PlaybackEqDefaultedKey = "player.eq.defaulted"
 const val PlaybackShuffleKey = "player.shuffle"
 const val PlaybackLoopModeKey = "player.loopMode"
 
@@ -541,14 +542,12 @@ class AppGraph(
             localPlayer.volume = settings.string(PlaybackVolumeKey, "1").value.toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f
             localPlayer.speed = settings.string(PlaybackSpeedKey, "1").value.toFloatOrNull()?.coerceIn(0.25f, 4f) ?: 1f
             localPlayer.setPitch(settings.string(PlaybackPitchKey, "1").value.toFloatOrNull()?.coerceIn(0.5f, 2f) ?: 1f)
-            settings.string(PlaybackEqKey, "").value.split(',').mapNotNull { it.toFloatOrNull() }.let { eq ->
-                if (eq.size >= 12) {
-                    localPlayer.setBassBoost(eq[0])
-                    localPlayer.setVirtualizer(eq[1])
-                    localPlayer.setEqBands(eq.drop(2).take(10))
-                    eq.getOrNull(12)?.let { localPlayer.setPreamp(it) }
-                }
-            }
+            val eq = restoredEq(settings.string(PlaybackEqKey, "").value, settings.string(PlaybackEqDefaultedKey, "").value.isNotEmpty())
+            localPlayer.setBassBoost(eq[0])
+            localPlayer.setVirtualizer(eq[1])
+            localPlayer.setEqBands(eq.subList(2, 12))
+            localPlayer.setPreamp(eq[12])
+            settings.putString(PlaybackEqDefaultedKey, "1")
             launch {
                 localPlayer.config.map { it.preferVideoQuality.first }.distinctUntilChanged()
                     .collect { settings.putString(PlaybackQualitySettingKey, it) }
@@ -612,6 +611,19 @@ class AppGraph(
     fun onReturnedToForeground() {
         ymix.value?.purchases?.recheck()
     }
+}
+
+/**
+ * Bass, virtualizer, ten bands and preamp to start with: the [saved] ones, or [DEFAULT_EQ_PRESET]. Versions before that
+ * default saved a flat equalizer nobody had chosen, so a flat one counts only once [defaulted].
+ */
+internal fun restoredEq(saved: String, defaulted: Boolean): List<Float> {
+    val eq = saved.split(',').mapNotNull { it.toFloatOrNull() }
+    val flat = listOf(0f, 1f) + List(11) { 0f }
+    // Saves from before the preamp have 12 values.
+    val full = if (eq.size == 12) eq + 0f else eq.take(13)
+    if (full.size == 13 && (defaulted || full != flat)) return full
+    return listOf(0f, 1f) + DEFAULT_EQ_PRESET.bands + DEFAULT_EQ_PRESET.preamp
 }
 
 /** A song this close to its end starts over. */

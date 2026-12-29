@@ -135,13 +135,21 @@ private val MenuCurveHeight = 12.dp
 private const val DISABLED_ALPHA = 0.38f
 
 /** [preamp] makes room for the boosts, so they do not clip. */
-private data class EqPreset(val label: StringResource, val bands: List<Float>, val preamp: Float = 0f)
+internal data class EqPreset(val label: StringResource, val bands: List<Float>, val preamp: Float = 0f)
+
+/**
+ * Deep bass rather than punch: sub-bass up, the kick (110-250) and the harsh 2-4k down, air up. The preamp is the
+ * least that keeps the limiter idle on loud masters.
+ */
+private val BASS_PRESET =
+    EqPreset(Res.string.sound_preset_bass, listOf(6f, 5f, -1f, -2f, -1f, 0f, -1.5f, -1f, 2f, 3f), preamp = -3f)
+
+/** What a new install sounds like, until the listener picks another. */
+internal val DEFAULT_EQ_PRESET = BASS_PRESET
 
 private val EQ_PRESETS = listOf(
     EqPreset(Res.string.sound_preset_flat, List(10) { 0f }),
-    // Deep bass rather than punch: sub-bass up, the kick (110-250) and the harsh 2-4k down, air up. The preamp
-    // is the least that keeps the limiter idle on loud masters.
-    EqPreset(Res.string.sound_preset_bass, listOf(6f, 5f, -1f, -2f, -1f, 0f, -1.5f, -1f, 2f, 3f), preamp = -3f),
+    BASS_PRESET,
     EqPreset(Res.string.sound_preset_treble, listOf(0f, 0f, 0f, 0f, 0f, 0f, 1f, 3f, 5f, 6f)),
     EqPreset(Res.string.sound_preset_voice, listOf(-4f, -3f, -1f, 1f, 3f, 4f, 3f, 1f, 0f, -1f)),
     EqPreset(Res.string.sound_preset_jazz, listOf(4f, 3f, 1f, 2f, -2f, -2f, 0f, 1f, 3f, 4f)),

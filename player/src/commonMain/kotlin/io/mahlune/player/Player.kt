@@ -307,6 +307,8 @@ class PlayerEngines(
     val local: () -> LocalPlayer,
     val youtube: (() -> YtEngine)? = null,
     val unavailable: PlayerError? = null,
+    /** Runs before every start, ahead of the engine: iOS decides at that moment whose lock screen controls to show. */
+    val beforePlay: () -> Unit = {},
 )
 
 fun createPlayer(

@@ -177,6 +177,25 @@ class PlayerFacadeTest {
     }
 
     @Test
+    fun beforePlay_runs_ahead_of_every_start_and_of_nothing_else() = runTest {
+        val local = FakeLocal()
+        val soundingAtCall = mutableListOf<Boolean>()
+        val player = createPlayer(
+            engines = PlayerEngines(local = { local }, beforePlay = { soundingAtCall += local.status.value.state.isPlaying() }),
+            mainDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        player.setQueue(listOf(local(1), local(2)), playIndex = 0)
+        runCurrent()
+        player.pause()
+        runCurrent()
+        assertEquals(listOf(false), soundingAtCall)
+        player.play()
+        runCurrent()
+        assertEquals(listOf(false, false), soundingAtCall, "asked while still silent")
+        assertTrue(local.status.value.state.isPlaying())
+    }
+
+    @Test
     fun a_cued_queue_loads_only_once_played_and_from_its_position() = runTest {
         val h = Harness(this)
         h.player.cueQueue(listOf(yt("abc"), yt("def")), playIndex = 1, startPositionMs = 42_000L, queueId = "q")

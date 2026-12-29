@@ -340,6 +340,7 @@ private suspend fun buildIosGraph(container: UIView): AppGraph {
         PlayerEngines(
             local = { createLocalPlayer(LocalPlayerContext(container)) },
             youtube = { msePlayer },
+            beforePlay = { IosSoundInterruptions.current?.beforePlay() },
         ),
     )
 
@@ -446,7 +447,7 @@ private suspend fun buildIosGraph(container: UIView): AppGraph {
         runSuspendCatching { graph.restoreLastQueue(library::currentUri) }
             .onFailure { rootLogger.fork("play-again").captureError(it, "last queue not restored") }
     }
-    IosSoundInterruptions(graph.localPlayer, settings, background, rootLogger.fork("calls")).start()
+    IosSoundInterruptions(graph.localPlayer, settings, background, rootLogger.fork("calls")).also { IosSoundInterruptions.current = it }.start()
     IosPipHost.hole = mseHole
     IosPipHost.pip = graph.pip
     IosPipHost.player = player

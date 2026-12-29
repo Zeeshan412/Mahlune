@@ -1033,6 +1033,7 @@ internal class PlayerImpl(
     }
 
     private fun setPlayWhenReadyIntent(value: Boolean) {
+        if (value) engines.beforePlay()
         playWhenReadyIntent = value
         _status.value = _status.value.copy(playWhenReady = value)
     }

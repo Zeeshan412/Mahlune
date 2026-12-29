@@ -73,11 +73,30 @@ internal class IosSoundInterruptions(
     }
     private var silence: AVAudioPlayer? = null
 
+    /** iOS took the sound session away, or would not give it back. */
+    private var lost = false
+
+    /**
+     * iOS shows the lock screen's and Dynamic Island's player only for an app whose sound starts in an ordinary music
+     * session: one that starts in the mixed session of [stayAwake], or in one iOS has taken away, plays without it.
+     * An intact session is left alone, as taking it again could cut off a call that the music plays quietly under.
+     */
+    fun beforePlay() {
+        if (silence == null && hasMusicSession()) return
+        silence?.stop()
+        silence = null
+        takeSound()
+    }
+
+    private fun hasMusicSession() = !lost && session.category == AVAudioSessionCategoryPlayback &&
+        session.categoryOptions and AVAudioSessionCategoryOptionMixWithOthers == 0uL
+
     fun start() {
         // The main queue: null.
         callObserver.setDelegate(callDelegate, queue = null)
         observe(AVAudioSessionInterruptionNotification) { info ->
             if (info.number(AVAudioSessionInterruptionTypeKey) == AVAudioSessionInterruptionTypeBegan.toLong()) {
+                lost = true
                 // Reported late, on waking up: nothing is interrupted now.
                 if (info.number(AVAudioSessionInterruptionWasSuspendedKey) == 1L) return@observe
                 log.debug { "interrupted" }
@@ -102,6 +121,7 @@ internal class IosSoundInterruptions(
         var seen = 0
         while (true) {
             delay(1_000)
+            if (policy.playsAlone && silence == null && !hasMusicSession()) takeSound()
             if (session.secondaryAudioShouldBeSilencedHint) {
                 if (++seen == 2) {
                     log.debug { "another app holds the sound" }
@@ -155,7 +175,13 @@ internal class IosSoundInterruptions(
     /** Back to an ordinary music session, which also gets the lock screen's controls. */
     private fun takeSound() {
         session.setCategory(AVAudioSessionCategoryPlayback, error = null)
-        if (!session.setActive(true, error = null)) log.debug { "the sound is still taken" }
+        lost = !session.setActive(true, error = null)
+        if (lost) log.debug { "the sound is still taken" }
+    }
+
+    companion object {
+        /** The app's one instance, made after the player it drives. */
+        var current: IosSoundInterruptions? = null
     }
 }
 
