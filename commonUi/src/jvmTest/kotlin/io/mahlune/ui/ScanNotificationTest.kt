@@ -57,6 +57,7 @@ class ScanNotificationTest {
                 setContent { App(graph, section) }
 
                 waitUntilAtLeastOneExists(hasText("Folders"), 20_000)
+                openLibraryPage("Folders")
                 onNodeWithActionLabel("Rescan folders").performClick()
                 waitUntilAtLeastOneExists(hasText("Scanning 5…"), 10_000)
 

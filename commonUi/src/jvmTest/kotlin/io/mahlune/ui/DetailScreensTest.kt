@@ -1,5 +1,8 @@
 package io.mahlune.ui
 
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -146,6 +149,7 @@ class DetailScreensTest {
                 onNodeWithText("Greatest H", substring = true).assertDoesNotExist()
 
                 // Tapping a panel video queues the whole mix from that video.
+                onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Adele - Someone Like You", substring = true))
                 onNodeWithText("Adele - Someone Like You", substring = true).performClick()
                 val queue = checkNotNull(player.lastQueue)
                 assertEquals(5, queue.size, "$queue")
@@ -153,6 +157,7 @@ class DetailScreensTest {
 
                 // The infinite mix pages: Show more slides the window and appends ONLY the fresh
                 // items (the overlap video is not duplicated). The token is the engine's own.
+                onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("Show more"))
                 onNodeWithText("Show more").performClick()
                 waitUntilAtLeastOneExists(hasText("Rihanna - Diamonds", substring = true), 20_000)
                 onNodeWithText("OneRepublic - Counting Stars", substring = true).assertExists()

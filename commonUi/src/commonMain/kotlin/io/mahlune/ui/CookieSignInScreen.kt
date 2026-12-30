@@ -78,7 +78,9 @@ fun CookieSignInScreen(
     val scope = rememberCoroutineScope()
     val log = remember(logger) { logger?.fork("device-link") }
     val lock = remember { Mutex() }
-    var pasteFlow by remember { mutableStateOf(false) }
+    // Without the service there is no QR code to show: the paste steps are the whole page.
+    val pasteOnly = api == null && pasteGuide != null
+    var pasteFlow by remember { mutableStateOf(pasteOnly) }
     var offer by remember { mutableStateOf<DeviceLinkOffer?>(null) }
     var offerError by remember { mutableStateOf<String?>(null) }
     var qrAttempt by remember { mutableIntStateOf(0) }
@@ -119,6 +121,7 @@ fun CookieSignInScreen(
     }
 
     LaunchedEffect(qrAttempt) {
+        if (pasteOnly) return@LaunchedEffect
         var minted: DeviceLinkOffer? = null
         offer = null
         offerError = null
@@ -157,7 +160,7 @@ fun CookieSignInScreen(
                 stringResource(Res.string.cd_back),
                 modifier = Modifier.focusRequester(backFocus),
                 onClick = {
-                    if (pasteFlow) pasteFlow = false else onBack()
+                    if (pasteFlow && !pasteOnly) pasteFlow = false else onBack()
                 },
             )
             Text(

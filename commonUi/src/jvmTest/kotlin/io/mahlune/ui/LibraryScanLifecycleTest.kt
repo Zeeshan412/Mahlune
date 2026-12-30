@@ -55,13 +55,13 @@ class LibraryScanLifecycleTest {
                 setContent { App(graph, section) }
 
                 waitUntilAtLeastOneExists(hasText("Folders"), 20_000)
+                openLibraryPage("Folders")
                 onNodeWithActionLabel("Rescan folders").performClick()
                 waitUntilAtLeastOneExists(hasText("Scanning 129…"), 10_000)
 
                 // Leave the Folders tab and come back — the scan must still be running.
-                onNodeWithText("Songs").performClick()
-                waitUntilAtLeastOneExists(hasText("Artists"), 5_000) // on Songs tab now
-                onNodeWithText("Folders").performClick()
+                openLibraryPage("Songs")
+                openLibraryPage("Folders")
                 waitUntilAtLeastOneExists(hasText("Scanning 129…"), 5_000)
             }
         } finally {

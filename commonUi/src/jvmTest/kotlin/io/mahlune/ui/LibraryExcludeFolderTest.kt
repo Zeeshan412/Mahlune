@@ -62,22 +62,23 @@ class LibraryExcludeFolderTest {
                 waitUntilAtLeastOneExists(hasText("Folders"), 20_000)
 
                 // Both songs are in the library to begin with.
-                onNodeWithText("Songs").performClick()
+                openLibraryPage("Songs")
                 waitUntilAtLeastOneExists(hasText("RockSong"), 5_000)
                 onAllNodesWithText("KeepSong").assertCountEquals(1)
 
                 // Open Music > Rock and exclude it via the folder's overflow menu.
-                onNodeWithText("Folders").performClick()
+                openLibraryPage("Folders")
                 onNodeWithText("Music").performClick()
                 waitUntilAtLeastOneExists(hasText("Rock"), 5_000)
                 onNodeWithActionLabel("More").performClick() // Rock is the only row here
                 onNodeWithText("Exclude folder").performClick()
 
                 // Rock's song leaves the library; the sibling stays. The folder itself is still listed.
-                onNodeWithText("Songs").performClick()
+                openLibraryPage("Songs")
                 waitUntilDoesNotExist(hasText("RockSong"), 5_000)
                 onAllNodesWithText("KeepSong").assertCountEquals(1)
-                onNodeWithText("Folders").performClick()
+                openLibraryPage("Folders")
+                onNodeWithText("Music").performClick()
                 waitUntilAtLeastOneExists(hasText("Rock"), 5_000)
             }
         } finally {

@@ -62,14 +62,14 @@ class LibraryPlaylistTest {
 
                 // The Playlists tab shows the system playlists — and neither "Favorite" nor "Last
                 // added" (the latter is covered by the Songs tab's "Date added" sort).
-                onNodeWithText("Playlists").performClick()
+                openLibraryPage("Playlists")
                 waitUntilAtLeastOneExists(hasText("Recent play"), 5_000)
                 onNodeWithText("Top tracks").assertIsDisplayed()
                 onNodeWithText("Favorite").assertDoesNotExist()
                 onNodeWithText("Last added").assertDoesNotExist()
 
                 // Add MySong to a new playlist from the Songs tab's row menu.
-                onNodeWithText("Songs").performClick()
+                openLibraryPage("Songs")
                 waitUntilAtLeastOneExists(hasText("MySong"), 5_000)
                 onNodeWithActionLabel("More").performClick()
                 onNodeWithText("Add to playlist").performClick()
@@ -81,7 +81,7 @@ class LibraryPlaylistTest {
                 waitUntilDoesNotExist(hasText("Create"), 5_000)
 
                 // The new playlist appears in Playlists and lists the song when opened.
-                onNodeWithText("Playlists").performClick()
+                openLibraryPage("Playlists")
                 waitUntilAtLeastOneExists(hasText("Chill"), 5_000)
                 onNodeWithText("Chill").performClick()
                 waitUntilAtLeastOneExists(hasText("MySong"), 5_000)

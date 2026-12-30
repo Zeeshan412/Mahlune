@@ -470,7 +470,7 @@ private fun AppRoot(
         val nowPlayingOpen by graph.pip.nowPlayingOpen.collectAsStateWithLifecycle()
         var nowPlayingPeeking by remember { mutableStateOf(false) }
         // The page stays drawn under the player until it has slid all the way up.
-        var nowPlayingArrived by remember(nowPlayingOpen) { mutableStateOf(!phoneLook) }
+        var nowPlayingArrived by remember(nowPlayingOpen) { mutableStateOf(!phoneShell) }
         val snackbarHostState = remember { SnackbarHostState() }
         var miniHeightPx by remember { mutableIntStateOf(0) }
         val showSnackbar: (String) -> Unit = { message ->
@@ -1323,6 +1323,7 @@ private fun AppRoot(
                                                     ),
                                                     onMenu = if (railWindow) null else { { scope.launch { drawer.open() } } },
                                                     onSearch = sectionSearch,
+                                                    searchBesideTitle = railWindow || desktopLayoutHole,
                                                     // Inline tabs sit right after the title, so the slot
                                                     // reserves the widest tab label — the tabs must not
                                                     // shift when switching tabs re-titles the bar.
@@ -1537,7 +1538,10 @@ private fun AppRoot(
                                         ) { CompositionLocalProvider(LocalNestedBack provides nestedBack) { screens() } }
                                         if (!railWindow) {
                                             DisposableEffect(Unit) { onDispose { miniHeightPx = 0 } }
-                                            mini(Modifier.fillMaxWidth().onSizeChanged { miniHeightPx = it.height })
+                                            mini(
+                                                Modifier.fillMaxWidth().onSizeChanged { miniHeightPx = it.height }
+                                                    .background(DesignColors.Surface).padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                                            )
                                         }
                                     }
                                 } else {
@@ -1703,7 +1707,7 @@ enum class DiscoverTab(val key: String, val label: StringResource, val icon: Ima
 internal fun discoverTabsFor(graph: AppGraph): List<DiscoverTab> =
     if (phoneLook) {
         // Home is a tab of the bottom bar.
-        listOf(DiscoverTab.TopTracks, DiscoverTab.Account, DiscoverTab.Playlists)
+        listOf(DiscoverTab.TopTracks, DiscoverTab.Account, DiscoverTab.Playlists).filter { !graph.guest || it == DiscoverTab.Playlists }
     } else {
         DiscoverTab.entries.filter {
             it != DiscoverTab.Playlists && (!graph.guest || (it != DiscoverTab.Account && it != DiscoverTab.TopTracks))

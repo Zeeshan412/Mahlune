@@ -54,7 +54,7 @@ class AppNavigationTest {
         try {
             runComposeUiTest {
                 val graph = AppGraph(settings = InMemorySettingsStore(), engines = engines, player = StubPlayer(), playerSurface = {})
-                setContent { App(graph) }
+                setContent { App(graph, androidx.compose.runtime.mutableStateOf(AppSection.Discover)) }
 
                 onNodeWithActionLabel("Search").performClick()
                 onNode(hasSetTextAction()).performTextInput("son tung")
@@ -76,7 +76,7 @@ class AppNavigationTest {
 
                 // Back again leaves search for the Discover shell.
                 onNodeWithActionLabel("Back").performClick()
-                waitUntilAtLeastOneExists(hasText("Trending music"), 10_000)
+                waitUntilAtLeastOneExists(hasText("Top tracks"), 10_000)
             }
         } finally {
             runBlocking { engines.close() }
@@ -105,7 +105,7 @@ class AppNavigationTest {
         try {
             runComposeUiTest {
                 val graph = AppGraph(settings = InMemorySettingsStore(), engines = engines, player = StubPlayer(), playerSurface = {})
-                setContent { App(graph) }
+                setContent { App(graph, androidx.compose.runtime.mutableStateOf(AppSection.Discover)) }
 
                 // Search → results → a result's detail page.
                 onNodeWithActionLabel("Search").performClick()
@@ -126,7 +126,7 @@ class AppNavigationTest {
                 onNodeWithActionLabel("Back").performClick()
                 waitUntilAtLeastOneExists(hasText("Playlist"), 10_000)
                 onNodeWithActionLabel("Back").performClick()
-                waitUntilAtLeastOneExists(hasText("Trending music"), 10_000)
+                waitUntilAtLeastOneExists(hasText("Top tracks"), 10_000)
             }
         } finally {
             runBlocking { engines.close() }
@@ -329,45 +329,47 @@ class AppNavigationTest {
                 setContent { App(graph, section) }
 
                 // Browse into RootFolder — its child folder shows.
+                waitUntilAtLeastOneExists(hasText("Folders"), 20_000)
+                openLibraryPage("Folders")
                 waitUntilAtLeastOneExists(hasText("RootFolder"), 20_000)
                 onNodeWithText("RootFolder").performClick()
                 waitUntilAtLeastOneExists(hasText("SubFolder"), 10_000)
 
                 // Away to Discover and back: still INSIDE RootFolder, not reset to the root.
                 section.value = AppSection.Discover
-                waitUntilAtLeastOneExists(hasText("Trending music"), 20_000)
+                waitUntilAtLeastOneExists(hasText("Top tracks"), 20_000)
                 section.value = AppSection.Library
                 waitUntilAtLeastOneExists(hasText("SubFolder"), 10_000)
 
                 // Pick the Songs tab, leave, come back: still on Songs.
-                onNodeWithText("Songs").performClick()
+                openLibraryPage("Songs")
                 waitUntilAtLeastOneExists(hasText("Local Song A", substring = true), 10_000)
                 section.value = AppSection.Discover
-                waitUntilAtLeastOneExists(hasText("Trending music"), 10_000)
+                waitUntilAtLeastOneExists(hasText("Top tracks"), 10_000)
                 section.value = AppSection.Library
                 waitUntilAtLeastOneExists(hasText("Local Song A", substring = true), 10_000)
 
-                // And Folders kept its position through the tab switch too.
-                onNodeWithText("Folders").performClick()
-                waitUntilAtLeastOneExists(hasText("SubFolder"), 10_000)
+                // Stepping back to the front list closed the folder: Folders opens at its root.
+                openLibraryPage("Folders")
+                waitUntilAtLeastOneExists(hasText("RootFolder"), 10_000)
 
                 // Open a playlist; away and back — still inside it (its songs, not the list).
-                onNodeWithText("Playlists").performClick()
+                openLibraryPage("Playlists")
                 waitUntilAtLeastOneExists(hasText("MyList"), 10_000)
                 onNodeWithText("MyList").performClick()
                 waitUntilAtLeastOneExists(hasText("Local Song A", substring = true), 10_000)
                 section.value = AppSection.Discover
-                waitUntilAtLeastOneExists(hasText("Trending music"), 10_000)
+                waitUntilAtLeastOneExists(hasText("Top tracks"), 10_000)
                 section.value = AppSection.Library
                 waitUntilAtLeastOneExists(hasText("Local Song A", substring = true), 10_000)
 
                 // Same for a grouped tab: open an artist, away and back — still inside.
-                onNodeWithText("Artists").performClick()
+                openLibraryPage("Artists")
                 waitUntilAtLeastOneExists(hasText("ArtistX"), 10_000)
                 onNodeWithText("ArtistX").performClick()
                 waitUntilAtLeastOneExists(hasText("Local Song A", substring = true), 10_000)
                 section.value = AppSection.Discover
-                waitUntilAtLeastOneExists(hasText("Trending music"), 10_000)
+                waitUntilAtLeastOneExists(hasText("Top tracks"), 10_000)
                 section.value = AppSection.Library
                 waitUntilAtLeastOneExists(hasText("Local Song A", substring = true), 10_000)
             }

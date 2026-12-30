@@ -43,7 +43,7 @@ internal fun AppNavigationDrawer(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    if (phoneLook) {
+    if (phoneShell) {
         // A pane of glass over the page.
         val backdrop = rememberGlassBackdrop()
         val ground = DesignColors.Surface

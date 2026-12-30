@@ -1,5 +1,11 @@
 package io.mahlune.ui
 
+import io.mahlune.ui.resources.cd_next
+import io.mahlune.ui.resources.cd_previous
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -943,6 +949,9 @@ private const val SHELF_SONG_ROWS = 4
 private val ShelfSongRow = 58.dp
 private val ShelfCover = 164.dp
 
+/** The least width of a column of songs, where a wide window shows several. */
+private val ShelfSongsMinWidth = 380.dp
+
 /** A section scrolling sideways: songs in columns of [SHELF_SONG_ROWS], anything else as large square covers. */
 @Composable
 private fun FeedShelf(
@@ -954,8 +963,10 @@ private fun FeedShelf(
     val songs = section.items.size > SHELF_SONG_ROWS && section.items.all { it.kind == YtFeedItem.KIND_VIDEO && !it.hasWideThumb }
     val state = rememberLazyListState()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columnWidth = maxWidth - 52.dp
+        val columns = (maxWidth / ShelfSongsMinWidth).toInt().coerceAtLeast(1)
+        val columnWidth = (maxWidth - 52.dp - 12.dp * (columns - 1)) / columns
         LazyRow(
+            if (desktopLayoutHole) Modifier.horizontalMouseDragScroll(state) else Modifier,
             state = state,
             flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
             contentPadding = PaddingValues(horizontal = 20.dp),
@@ -984,8 +995,35 @@ private fun FeedShelf(
                 }
             }
         }
+        if (desktopLayoutHole) ShelfArrows(state)
     }
 }
+
+/** A mouse cannot flick a shelf: arrows over its ends turn it by a page. */
+@Composable
+private fun BoxScope.ShelfArrows(state: LazyListState) {
+    val scope = rememberCoroutineScope()
+    fun turn(pages: Float) {
+        scope.launch { state.animateScrollBy(state.layoutInfo.viewportSize.width * pages) }
+    }
+    if (state.canScrollBackward) {
+        GlassCircleButton(
+            Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+            stringResource(Res.string.cd_previous),
+            Modifier.align(Alignment.CenterStart).padding(start = 8.dp),
+        ) { turn(-SHELF_TURN) }
+    }
+    if (state.canScrollForward) {
+        GlassCircleButton(
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            stringResource(Res.string.cd_next),
+            Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
+        ) { turn(SHELF_TURN) }
+    }
+}
+
+/** How much of the shelf an arrow turns: a little stays in sight. */
+private const val SHELF_TURN = 0.8f
 
 @Composable
 private fun ShelfSong(item: YtFeedItem, actions: ItemActions, last: Boolean, onClick: (() -> Unit)?) {

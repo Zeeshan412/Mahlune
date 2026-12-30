@@ -356,7 +356,7 @@ fun LibraryScreen(graph: AppGraph, coordinator: PlaybackCoordinator) {
                 val entries = LibraryTab.entries
                 val remove = GlobalShortcutActions.pushTabHandler { i ->
                     if (currentHoldingTab) return@pushTabHandler false
-                    entries.getOrNull(i - 1)?.let { currentSelectTab(it); true } ?: false
+                    entries.getOrNull(i - 1)?.let { currentSelectTab(it); frontPage = false; true } ?: false
                 }
                 onDispose { remove() }
             }

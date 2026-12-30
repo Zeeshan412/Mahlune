@@ -1,5 +1,7 @@
 package io.mahlune.ui
 
+import kotlin.test.BeforeTest
+import kotlin.test.AfterTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
@@ -38,6 +40,16 @@ class RecommendedScreenTest {
         "shortViewCountText":{"simpleText":"108K views"},
         "thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/vi/N30CFk9fHwg/hqdefault.jpg","width":168,"height":94}]}}}]
     """.trimIndent().replace("\n", "")
+
+    @BeforeTest
+    fun showTheTelevisionLook() {
+        televisionLookInTests = true
+    }
+
+    @AfterTest
+    fun backToTheComputerLook() {
+        televisionLookInTests = false
+    }
 
     @Test
     fun recommended_starts_empty_then_fills_from_what_played() {

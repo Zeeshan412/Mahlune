@@ -523,10 +523,10 @@ fun NowPlayingScreen(
         onDispose { VideoOverlayNative.armed = false }
     }
     // Music (no picture, not following a room, playing here) has its own portrait layout, edge to edge.
-    val musicStage = audioOnly && !fullscreen && platformUsesTouch && !desktopLayoutHole &&
+    val musicStage = audioOnly && !fullscreen && phoneLook &&
         rememberLiveRoomView(graph) == null && LocalPlayingOn.current == null
     // On a phone the screen slides up over the page, and back down however it is closed.
-    val slide = remember { if (phoneLook && !fullscreen) SheetSlide() else null }
+    val slide = remember { if (phoneShell && !fullscreen) SheetSlide() else null }
     val close: () -> Unit = if (slide != null) { { slide.close() } } else onClose
     val shell = @Composable {
         BoxWithConstraints {
@@ -1170,7 +1170,7 @@ private fun StageControls(graph: AppGraph, coordinator: PlaybackCoordinator, pag
             StreamQuality(player, currentDetails(current as? PlayableItem.YtMedia, status)?.audioStream, Modifier.align(Alignment.BottomCenter))
         }
         MediaLtr { MusicTransport(coordinator.transport, status.showsPause()) }
-        rememberSystemVolume()?.let { VolumeBar(it) }
+        (rememberSystemVolume() ?: if (desktopLayoutHole) rememberPlayerVolume(player) else null)?.let { VolumeBar(it) }
         Row(
             Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 6.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1252,7 +1252,29 @@ private fun Grabber(onClose: () -> Unit) {
             .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClose)
             .a11yActionLabel(stringResource(Res.string.cd_close)),
         contentAlignment = Alignment.Center,
-    ) { Box(Modifier.size(width = 60.dp, height = 5.dp).background(Color.White.copy(alpha = 0.35f), CircleShape)) }
+    ) {
+        // A mouse has nothing to pull: an arrow says what a click does.
+        if (desktopLayoutHole) {
+            Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(28.dp), tint = Color.White.copy(alpha = 0.7f))
+        } else {
+            Box(Modifier.size(width = 60.dp, height = 5.dp).background(Color.White.copy(alpha = 0.35f), CircleShape))
+        }
+    }
+}
+
+/** The player's own volume, for a computer, whose system volume is left alone. */
+@Composable
+private fun rememberPlayerVolume(player: Player): SystemVolume {
+    val config = player.config.collectAsStateWithLifecycle()
+    return remember(player) {
+        object : SystemVolume {
+            override val level: Float get() = config.value.volume
+
+            override fun set(level: Float) {
+                player.volume = level
+            }
+        }
+    }
 }
 
 /** The device's volume between a quiet and a loud speaker. */

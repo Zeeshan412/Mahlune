@@ -151,6 +151,8 @@ import io.mahlune.telemetry.installSentryEngineVersion
 import io.mahlune.telemetry.installSentryPlayerVersion
 import io.mahlune.telemetry.installSentryRemoteTags
 import io.mahlune.telemetry.shareLogTraceWithSentry
+import io.mahlune.ui.SideStoreUpdates
+import io.mahlune.ui.LrclibLyrics
 import io.mahlune.ui.APP_HTTP_TIMEOUT
 import io.mahlune.ui.ActionIcon
 import io.mahlune.ui.App
@@ -180,7 +182,9 @@ import io.mahlune.ui.resources.Res
 import io.mahlune.ui.resources.cd_always_on_top
 import io.mahlune.ui.resources.cd_close
 import io.mahlune.ui.resources.cd_fullscreen
+import io.mahlune.ui.resources.cd_maximize
 import io.mahlune.ui.resources.cd_minimize
+import io.mahlune.ui.resources.cd_restore
 import io.mahlune.ui.resources.error_generic
 import io.mahlune.ui.resources.folder_picker_title
 import io.mahlune.ui.resources.playlist_menu_backup
@@ -619,23 +623,25 @@ fun main(args: Array<String>) {
                             },
                     ) {
                         WindowDraggableArea(Modifier.fillMaxSize()) { Box(Modifier.fillMaxSize()) }
-                        Row(
-                            Modifier.align(Alignment.CenterStart).padding(start = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            MacTrafficLight(Color(0xFFFF5F57), stringResource(Res.string.cd_close), TrafficGlyph.Close, closeApp)
-                            MacTrafficLight(
-                                Color(0xFFFEBC2E),
-                                stringResource(Res.string.cd_minimize),
-                                TrafficGlyph.Minimize,
-                            ) { window.extendedState = java.awt.Frame.ICONIFIED }
-                            MacTrafficLight(
-                                Color(0xFF28C840),
-                                stringResource(Res.string.cd_fullscreen),
-                                TrafficGlyph.Fullscreen,
-                                onClick = { frame.toggleFullscreen() },
-                            )
+                        if (isMac) {
+                            Row(
+                                Modifier.align(Alignment.CenterStart).padding(start = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                MacTrafficLight(Color(0xFFFF5F57), stringResource(Res.string.cd_close), TrafficGlyph.Close, closeApp)
+                                MacTrafficLight(
+                                    Color(0xFFFEBC2E),
+                                    stringResource(Res.string.cd_minimize),
+                                    TrafficGlyph.Minimize,
+                                ) { window.extendedState = java.awt.Frame.ICONIFIED }
+                                MacTrafficLight(
+                                    Color(0xFF28C840),
+                                    stringResource(Res.string.cd_fullscreen),
+                                    TrafficGlyph.Fullscreen,
+                                    onClick = { frame.toggleFullscreen() },
+                                )
+                            }
                         }
                         Text(
                             DevInstance.appTitle,
@@ -656,19 +662,33 @@ fun main(args: Array<String>) {
                             videoUnderlay.frame.isAlwaysOnTop = alwaysOnTop
                             videoUnderlay.orderJustBehind(window)
                         }
-                        ActionIcon(
-                            icon = if (alwaysOnTop) Icons.Default.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = stringResource(Res.string.cd_always_on_top),
-                            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp),
-                            iconSize = 14.dp,
-                            hitSize = 28.dp,
-                            tint = when {
-                                alwaysOnTop -> palette.Accent
-                                darkBar -> Color.White.copy(alpha = 0.70f)
-                                else -> palette.InkSecondary
-                            },
-                            onClick = { alwaysOnTop = !alwaysOnTop },
-                        )
+                        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+                            ActionIcon(
+                                icon = if (alwaysOnTop) Icons.Default.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = stringResource(Res.string.cd_always_on_top),
+                                modifier = Modifier.padding(end = 6.dp),
+                                iconSize = 14.dp,
+                                hitSize = 28.dp,
+                                tint = when {
+                                    alwaysOnTop -> palette.Accent
+                                    darkBar -> Color.White.copy(alpha = 0.70f)
+                                    else -> palette.InkSecondary
+                                },
+                                onClick = { alwaysOnTop = !alwaysOnTop },
+                            )
+                            if (!isMac) {
+                                val ink = if (darkBar) Color.White else palette.InkStrong
+                                CaptionButton(stringResource(Res.string.cd_minimize), CaptionGlyph.Minimize, ink) {
+                                    window.extendedState = java.awt.Frame.ICONIFIED
+                                }
+                                CaptionButton(
+                                    stringResource(if (frame.zoomed) Res.string.cd_restore else Res.string.cd_maximize),
+                                    if (frame.zoomed) CaptionGlyph.Restore else CaptionGlyph.Maximize,
+                                    ink,
+                                ) { frame.toggleZoom() }
+                                CaptionButton(stringResource(Res.string.cd_close), CaptionGlyph.Close, ink, closeApp)
+                            }
+                        }
                     }
 
                     val g = graph
@@ -1196,7 +1216,18 @@ private suspend fun buildGraph(
             beforeRelaunch = beforeRelaunch,
         )
     } else {
-        null
+        // No key: the newest release on GitHub, whose page the user downloads the installer from.
+        UPDATE_REPOSITORY.takeIf { it.isNotEmpty() }?.let { repository ->
+            SideStoreUpdates(
+                client = http.engine,
+                repository = repository,
+                installedVersionCode = APP_VERSION_CODE,
+                scope = updateScope,
+                openUrl = ::openInBrowser,
+                logger = rootLogger.fork("updates"),
+                sideStore = false,
+            )
+        }
     }
 
     val feedbackExportName = DevInstance.workspaceTag?.let { "dev$it-$FEEDBACK_LOG_NAME" } ?: FEEDBACK_LOG_NAME
@@ -1267,6 +1298,7 @@ private suspend fun buildGraph(
                 },
             )
         },
+        lyrics = LrclibLyrics(http.engine),
         downloads = downloadService,
         updates = desktopUpdates,
         stats = stats,
@@ -1679,7 +1711,11 @@ internal fun mahluneDataDir(): File =
         ?: File(System.getProperty("user.home"), ".mahlune")
 
 private val windowPrefsFile = File(mahluneDataDir(), "window.properties")
-private val defaultWindowSize = DpSize(480.dp, 860.dp)
+/** Room for the side bar and the player bar, within what the screen leaves free. */
+private val defaultWindowSize: DpSize by lazy {
+    val screen = runCatching { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }.getOrNull()
+    DpSize(minOf(1240, screen?.width ?: 1240).dp, minOf(800, screen?.height ?: 800).dp)
+}
 
 private fun loadWindowPrefs(): Pair<DpSize, WindowPosition> {
     val p = java.util.Properties()
@@ -1692,7 +1728,7 @@ private fun loadWindowPrefs(): Pair<DpSize, WindowPosition> {
     val x = p.getProperty("x")?.toFloatOrNull()
     val y = p.getProperty("y")?.toFloatOrNull()
     val position = when {
-        x == null || y == null -> WindowPosition.PlatformDefault
+        x == null || y == null -> WindowPosition.Aligned(Alignment.Center)
         // The saved spot may be gone (monitor unplugged, resolution change) — a window whose title
         // bar lands on no screen can't be grabbed back, so it resets to center instead.
         isOnScreen(x, y) -> WindowPosition(x.dp, y.dp)
@@ -1724,6 +1760,13 @@ private fun saveWindowPrefs(size: DpSize, position: WindowPosition) {
         // Environmental (disk full, permissions) — the window still works, only the memory is lost.
         rootLogger.fork("window").log(Logger.Level.WARN, "window prefs save failed", e)
     }
+}
+
+/** False when no browser opens [url]. */
+private suspend fun openInBrowser(url: String): Boolean = withContext(Dispatchers.IO) {
+    runCatching { Desktop.getDesktop().browse(java.net.URI(url)) }
+        .onFailure { rootLogger.fork("updates").log(Logger.Level.WARN, "no browser opened $url", it) }
+        .isSuccess
 }
 
 /** The "save as" dialog for a playlist backup; null when canceled. */
@@ -1907,6 +1950,64 @@ private var surfaceMountCount = 0
 private fun readAppResource(name: String): String =
     checkNotNull(object {}.javaClass.getResourceAsStream("/" + name)) { name + " missing from app resources" }
         .readBytes().decodeToString()
+
+/** A Windows-style title bar button: full bar height, at the right edge, Close turning red under the pointer. */
+@Composable
+private fun CaptionButton(label: String, glyph: CaptionGlyph, ink: Color, onClick: () -> Unit) {
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val closing = glyph == CaptionGlyph.Close
+    Box(
+        Modifier
+            .size(width = 46.dp, height = 36.dp)
+            .background(
+                when {
+                    !hovered -> Color.Transparent
+                    closing -> Color(0xFFC42B1C)
+                    else -> ink.copy(alpha = 0.10f)
+                },
+            )
+            .drawWithContent { drawCaptionGlyph(glyph, if (hovered && closing) Color.White else ink) }
+            .hoverable(hover)
+            // Out of the Tab cycle like other apps' window chrome; the keyboard has Alt+F4 / Win+Down / F11.
+            .focusProperties { canFocus = false }
+            .clickable(indication = null, interactionSource = hover, role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics {
+                text = AnnotatedString(label)
+                role = Role.Button
+            },
+    )
+}
+
+private enum class CaptionGlyph { Minimize, Maximize, Restore, Close }
+
+private fun DrawScope.drawCaptionGlyph(glyph: CaptionGlyph, ink: Color) {
+    val stroke = 1.dp.toPx()
+    val a = 5.dp.toPx()
+    val c = size.center
+    fun line(dx0: Float, dy0: Float, dx1: Float, dy1: Float) =
+        drawLine(ink, Offset(c.x + dx0, c.y + dy0), Offset(c.x + dx1, c.y + dy1), stroke, StrokeCap.Square)
+    fun box(left: Float, top: Float, right: Float, bottom: Float) {
+        line(left, top, right, top)
+        line(right, top, right, bottom)
+        line(right, bottom, left, bottom)
+        line(left, bottom, left, top)
+    }
+    when (glyph) {
+        CaptionGlyph.Minimize -> line(-a, 0f, a, 0f)
+        CaptionGlyph.Maximize -> box(-a, -a, a, a)
+        CaptionGlyph.Restore -> {
+            val gap = 2.dp.toPx()
+            box(-a, -a + gap, a - gap, a)
+            line(-a + gap, -a, a, -a)
+            line(a, -a, a, a - gap)
+        }
+        CaptionGlyph.Close -> {
+            line(-a, -a, a, a)
+            line(a, -a, -a, a)
+        }
+    }
+}
 
 @Composable
 private fun MacTrafficLight(color: Color, label: String, glyph: TrafficGlyph, onClick: () -> Unit) {

@@ -1,5 +1,7 @@
 package io.mahlune.ui
 
+import io.mahlune.player.PlaybackConfig
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,6 +35,8 @@ class NowPlayingQueueTest {
         val player = StubPlayer()
         val items = (0 until 8).map { PlayableItem.LocalMedia("file:///m/song$it.mp3") }
         player.queueState.value = QueueState(items = items, currentIndex = 0)
+        // A video: its queue is under the picture, in the same list.
+        (player.config as MutableStateFlow).value = PlaybackConfig(audioOnly = false)
         try {
             runComposeUiTest {
                 setContent {

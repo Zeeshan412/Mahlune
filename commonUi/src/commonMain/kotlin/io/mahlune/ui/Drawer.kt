@@ -124,10 +124,10 @@ internal fun AppDrawer(
 ) {
     ModalDrawerSheet(
         // On a phone the page runs on under the home bar, and so does the sheet over it.
-        modifier = Modifier.extendBottom(if (phoneLook) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp)
+        modifier = Modifier.extendBottom(if (phoneShell) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp)
             .offset(x = -startInset).width(DrawerSheetWidth + startInset)
-            .then(if (phoneLook) Modifier.padding(start = 10.dp, bottom = 14.dp).liquidGlass(34.dp, dense = true) else Modifier),
-        drawerContainerColor = if (phoneLook) Color.Transparent else DesignColors.Surface,
+            .then(if (phoneShell) Modifier.padding(start = 10.dp, bottom = 14.dp).liquidGlass(34.dp, dense = true) else Modifier),
+        drawerContainerColor = if (phoneShell) Color.Transparent else DesignColors.Surface,
         drawerShape = RoundedCornerShape(0.dp),
         windowInsets = WindowInsets(0),
     ) {

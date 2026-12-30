@@ -580,9 +580,8 @@ internal class JvmLocalPlayer(
             CaptionState.DEFAULT
         } else {
             val lang = config.preferCaptionLanguage.first
-            val chosen = list.firstOrNull { it.id == lang || it.languageCode.equals(lang, true) }
-                ?: list.first()
-            CaptionState(list, if (config.captionVisible) chosen.id else null)
+            val chosen = list.firstOrNull { it.id == lang } ?: list.inLanguage(lang) { it.languageCode }
+            CaptionState(list, if (config.captionVisible) chosen?.id else null)
         }
     }
 
@@ -629,9 +628,7 @@ internal class JvmLocalPlayer(
         }
         val key = config.preferCaptionLanguage.first
         val keyNorm = captionLangKey(key)
-        val side = sidecarTracks.firstOrNull {
-            captionLangKey(it.id) == keyNorm || captionLangKey(it.lang) == keyNorm
-        }
+        val side = sidecarTracks.firstOrNull { captionLangKey(it.id) == keyNorm } ?: sidecarTracks.inLanguage(key) { it.lang }
         if (side != null) {
             usingSidecar = true
             sidecarCues = side.cues
@@ -639,8 +636,7 @@ internal class JvmLocalPlayer(
             return
         }
         val subs = streams.filter { it.kind == KIND_TEXT }
-        val chosen = subs.firstOrNull { it.lang.equals(key, true) || it.index.toString() == key }
-            ?: subs.firstOrNull()
+        val chosen = subs.firstOrNull { it.index.toString() == key } ?: subs.inLanguage(key) { it.lang }
         val dumped = chosen?.let { dumpedCues[it.index] }.orEmpty()
         if (dumped.isNotEmpty()) {
             usingSidecar = true
@@ -701,6 +697,13 @@ private fun parseDumpedCue(id: Int, line: String): LocalCue? {
     val text = line.substring(b + 1).trim()
     if (text.isEmpty()) return null
     return LocalCue(id, start, end, text)
+}
+
+/** The track in [language], else one in another region's form of it; never one in another language. */
+internal fun <T> List<T>.inLanguage(language: String, codeOf: (T) -> String): T? {
+    val wanted = captionLangKey(language)
+    return firstOrNull { captionLangKey(codeOf(it)) == wanted }
+        ?: firstOrNull { captionLangKey(codeOf(it).substringBefore('-')) == captionLangKey(language.substringBefore('-')) }
 }
 
 private fun captionLangKey(code: String): String {

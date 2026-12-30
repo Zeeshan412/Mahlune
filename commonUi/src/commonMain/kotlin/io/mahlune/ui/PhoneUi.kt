@@ -53,8 +53,14 @@ import io.mahlune.ui.resources.cd_search
 import io.mahlune.ui.resources.cd_shuffle
 import io.mahlune.ui.strings.stringResource
 
-/** The phone's own look: large titles, cover shelves, floating glass bars. Desktop and TV keep theirs. */
-internal val phoneLook: Boolean get() = platformUsesTouch && !platformIsTelevision && !desktopLayoutHole
+/** The app's own look: large titles, cover shelves, capsule tabs, on phones, tablets and computers. TV keeps its own. */
+internal val phoneLook: Boolean get() = !platformIsTelevision && !televisionLookInTests
+
+/** A test's way to the pages only a TV has (Trending music, Recommended): this test host is a computer. */
+internal var televisionLookInTests = false
+
+/** A phone or tablet, moved by a finger: pages slide in, and the drawer is a pane of glass over the page. */
+internal val phoneShell: Boolean get() = phoneLook && platformUsesTouch && !desktopLayoutHole
 
 /** A section's search, for a page bar drawn inside the section; null where it has none. */
 internal val LocalSectionSearch = staticCompositionLocalOf<(() -> Unit)?> { null }

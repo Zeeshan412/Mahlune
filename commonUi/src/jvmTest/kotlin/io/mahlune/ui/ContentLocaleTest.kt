@@ -1,5 +1,7 @@
 package io.mahlune.ui
 
+import kotlin.test.BeforeTest
+import kotlin.test.AfterTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
@@ -60,6 +62,16 @@ class ContentLocaleTest {
     private companion object {
         /** Top charts is the YouTube Music channel's Home tab (youtube.com/music). */
         const val MUSIC_CHANNEL_BROWSE = """"browseId":"UC-9-kyTW8ZkZNDHQJ6FgpwQ""""
+    }
+
+    @BeforeTest
+    fun showTheTelevisionLook() {
+        televisionLookInTests = true
+    }
+
+    @AfterTest
+    fun backToTheComputerLook() {
+        televisionLookInTests = false
     }
 
     @Test

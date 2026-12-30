@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.LayoutDirection
 private val PageEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 /** The move from one page or tab to the next. */
-internal fun <T> pageSpec(): TweenSpec<T> = if (phoneLook) tween(380, easing = PageEasing) else tween(SwipeSwitchDurationMs)
+internal fun <T> pageSpec(): TweenSpec<T> = if (phoneShell) tween(380, easing = PageEasing) else tween(SwipeSwitchDurationMs)
 
 /** A phone's sheet, sliding up over the page. */
 internal val SheetSpring = spring<Float>(dampingRatio = 1f, stiffness = 260f)
@@ -34,7 +34,7 @@ private class PageAt(var section: AppSection, var depth: Int)
  */
 @Composable
 internal fun Modifier.pageEnter(section: AppSection, depth: Int): Modifier {
-    if (!phoneLook) return this
+    if (!phoneShell) return this
     val at = remember { PageAt(section, depth) }
     val side = remember(section, depth) {
         val side = if (at.section != section) 0 else (depth - at.depth).coerceIn(-1, 1)

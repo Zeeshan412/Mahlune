@@ -1,5 +1,11 @@
 package io.mahlune.ui
 
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.hasClickAction
@@ -262,4 +268,19 @@ internal class StubPlayer : Player {
     override fun prepareYoutubeEngine() {}
 
     override fun release() {}
+}
+
+/** Opens the Library page called [name]: steps back out of an open page to the front list first. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.openLibraryPage(name: String) {
+    repeat(4) {
+        // Only the front list has them all at once.
+        if (onAllNodesWithText("Genres").fetchSemanticsNodes().isEmpty()) {
+            onNodeWithActionLabel("Back").performClick()
+            waitForIdle()
+        }
+    }
+    waitUntilAtLeastOneExists(hasText("Genres"), 5_000)
+    onNodeWithText(name).performClick()
+    waitForIdle()
 }

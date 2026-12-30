@@ -64,6 +64,9 @@ val remoteConfigBaseUrl: String = localServerUrl()
     ?: providers.gradleProperty("mahlune.remoteConfigUrl").orNull
     ?: remoteConfigUrl()
 
+// The GitHub repository ("owner/name") the build runs for: its releases are what "Check for update" reads.
+val updateRepositoryValue: String = System.getenv("GITHUB_REPOSITORY").orEmpty()
+
 // The ymix server on this machine with -PuseLocalServerIp, in place of remote config's ymixUrl ("" otherwise).
 val devYmixUrl: String = localYmixServerUrl().orEmpty()
 
@@ -227,6 +230,7 @@ val generateBuildConfig by tasks.registering {
     inputs.property("versionCode", desktopVersionCode)
     inputs.property("updatePublicKey", updatePublicKeyValue)
     inputs.property("remoteConfigBaseUrl", remoteConfigBaseUrl)
+    inputs.property("updateRepository", updateRepositoryValue)
     inputs.property("devYmixUrl", devYmixUrl)
     inputs.property("bundlePublicKey", bundlePublicKeyValue)
     outputs.dir(outDir)
@@ -251,6 +255,9 @@ val generateBuildConfig by tasks.registering {
             // The P-256 key app updates must be signed with. Empty disables updates entirely —
             // with nothing to verify against, trusting the network is worse than not updating.
             internal const val UPDATE_PUBLIC_KEY = "$updatePublicKeyValue"
+
+            // The repository whose releases the update check reads without a signing key; empty = no check.
+            internal const val UPDATE_REPOSITORY = "$updateRepositoryValue"
 
             // Base url of the remote config service. Empty = no request, compiled-in defaults.
             internal const val REMOTE_CONFIG_URL = "$remoteConfigBaseUrl"

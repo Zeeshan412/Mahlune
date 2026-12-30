@@ -58,6 +58,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -431,11 +432,14 @@ internal fun DesignAppBar(
     onMenu: (() -> Unit)?,
     onSearch: (() -> Unit)?,
     titleReserveWidthOf: List<String> = emptyList(),
+    /** Puts [onSearch] beside a large title: off where the tab bar under the page has it. */
+    searchBesideTitle: Boolean = false,
     inlineContent: (@Composable () -> Unit)? = null,
 ) {
     if (phoneLook && inlineContent == null) {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -445,6 +449,9 @@ internal fun DesignAppBar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
+            if (searchBesideTitle && onSearch != null) {
+                GlassCircleButton(Icons.Rounded.Search, stringResource(Res.string.cd_search), onClick = onSearch)
+            }
             if (onMenu != null) ProfileButton(onMenu)
         }
         return
@@ -642,7 +649,7 @@ internal fun HorizontalOverflowBox(
     Box(modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         content()
         // A finger scrolls the row itself; the cut-off tab shows that there is more.
-        if (phoneLook) return@Box
+        if (phoneShell) return@Box
         if (scrollState.maxValue > 0 && scrollState.value > 0) {
             TabOverflowHint(
                 towardStart = true,

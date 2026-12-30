@@ -1,31 +1,43 @@
-<!-- The macOS launcher tile: the ring artwork filling an Apple-grid rounded square
-     (824 tile in a 1024 canvas, 185px corners). Same generated geometry as mahlune_logo.xml,
-     different clip. Rasterized at runtime for java.awt.Taskbar; desktopApp/mahlune.icns is the
-     packaged twin. -->
+<!-- The macOS launcher tile: the app icon on Apple's grid (824 tile in a 1024 canvas, 185px corners). desktopApp/mahlune.icns is its packaged twin. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="192dp"
     android:height="192dp"
     android:viewportWidth="1024"
     android:viewportHeight="1024">
     <group>
         <clip-path android:pathData="M285,100 L739,100 A185,185 0 0 1 924,285 L924,739 A185,185 0 0 1 739,924 L285,924 A185,185 0 0 1 100,739 L100,285 A185,185 0 0 1 285,100 Z" />
-        <path
-            android:pathData="M-358.46,-896.36 L2458.27,512 L-358.46,1920.36 Z"
-            android:fillColor="#267C4E" />
-        <path
-            android:pathData="M-213.39,-661.64 L2133.89,512 L-213.39,1685.64 Z"
-            android:fillColor="#2C8E5A" />
-        <path
-            android:pathData="M-68.31,-426.91 L1809.51,512 L-68.31,1450.91 Z"
-            android:fillColor="#32A065" />
-        <path
-            android:pathData="M76.77,-192.18 L1485.13,512 L76.77,1216.18 Z"
-            android:fillColor="#39B170" />
-        <path
-            android:pathData="M221.85,42.55 L1160.76,512 L221.85,981.45 Z"
-            android:fillColor="#3FC37C" />
-        <path
-            android:pathData="M366.92,382.68 Q366.92,277.28 461.19,324.4 L742.11,464.86 Q836.38,512 742.11,559.14 L461.19,699.6 Q366.92,746.72 366.92,641.32 Z"
-            android:fillColor="#FFFFFF" />
+        <group android:translateX="100" android:translateY="100" android:scaleX="0.80469" android:scaleY="0.80469">
+    <path android:pathData="M0,0 L1024,0 L1024,1024 L0,1024 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="512"
+                android:startY="0"
+                android:endX="512"
+                android:endY="1024">
+                <item android:offset="0" android:color="#FFFF5C80" />
+                <item android:offset="0.5" android:color="#FFFF2D55" />
+                <item android:offset="1" android:color="#FFFF0F3C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group android:translateX="6" android:translateY="2">
+        <path android:pathData="M560,710.2 L560,232 Q562,204 592,216 C636,300 782,330 768,484 C764,532 746,562 730,576 C742,474 694,424 612,400 L612,704.7 A190,190 0 1 1 442.3,460.4 A150,150 0 0 0 560,710.2 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="0"
+                    android:startY="200"
+                    android:endX="0"
+                    android:endY="840">
+                    <item android:offset="0" android:color="#FFFFFFFF" />
+                    <item android:offset="0.5" android:color="#F0FFFFFF" />
+                    <item android:offset="1" android:color="#BDFFFFFF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+        </group>
     </group>
 </vector>
