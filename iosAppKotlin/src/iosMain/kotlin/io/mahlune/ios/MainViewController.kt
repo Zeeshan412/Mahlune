@@ -99,6 +99,7 @@ import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSDate
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.timeIntervalSince1970
 import platform.UIKit.UIDevice
@@ -440,6 +441,11 @@ private suspend fun buildIosGraph(container: UIView): AppGraph {
         confirmDeviceOwner = { title, subtitle -> iosConfirmDeviceOwner(title, subtitle) },
         deviceName = { UIDevice.currentDevice.name },
         shareText = ::iosShareText,
+        shareLog = {
+            val file = NSTemporaryDirectory().toPath().resolve("mahlune-log.txt.gz")
+            logStore.exportGzip(FileSystem.SYSTEM, file)
+            withContext(Dispatchers.Main) { iosShareFile(file.toString()) }
+        },
     ) { modifier -> IosMseVideo(mseHole, msePlayer, modifier) }
     // Not the screen's scope: both work on with the phone locked, when nothing is drawn.
     val background = CoroutineScope(SupervisorJob() + Dispatchers.Main)

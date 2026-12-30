@@ -1,6 +1,7 @@
 package io.mahlune.ios
 
 import io.mahlune.player.Player
+import io.mahlune.player.isPlaying
 import io.mahlune.ui.showsPause
 import io.mahlune.settings.AppSettings
 import io.mahlune.settings.SettingsStore
@@ -27,12 +28,14 @@ import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
 import platform.AVFAudio.AVAudioSessionInterruptionTypeBegan
 import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
 import platform.AVFAudio.AVAudioSessionInterruptionWasSuspendedKey
+import platform.AVFAudio.AVAudioSessionMediaServicesWereResetNotification
 import platform.AVFAudio.AVAudioSessionPortBuiltInSpeaker
 import platform.AVFAudio.AVAudioSessionPortDescription
 import platform.AVFAudio.AVAudioSessionRouteChangeNotification
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonKey
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
 import platform.AVFAudio.currentRoute
+import platform.AVFAudio.otherAudioPlaying
 import platform.AVFAudio.secondaryAudioShouldBeSilencedHint
 import platform.AVFAudio.setActive
 import platform.CallKit.CXCall
@@ -45,6 +48,11 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.create
 import platform.Foundation.timeIntervalSince1970
+import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.UIKit.UIApplicationState
+import platform.UIKit.UIApplicationWillResignActiveNotification
 import platform.darwin.NSObject
 
 /**
@@ -76,16 +84,51 @@ internal class IosSoundInterruptions(
     /** iOS took the sound session away, or would not give it back. */
     private var lost = false
 
+    /** The app was behind another or a locked screen since the session was last taken anew. */
+    private var wasAway = false
+
     /**
      * iOS shows the lock screen's and Dynamic Island's player only for an app whose sound starts in an ordinary music
      * session: one that starts in the mixed session of [stayAwake], or in one iOS has taken away, plays without it.
      * An intact session is left alone, as taking it again could cut off a call that the music plays quietly under.
      */
     fun beforePlay() {
-        if (silence == null && hasMusicSession()) return
+        if (silence == null && hasMusicSession()) {
+            renewIfAway()
+            return
+        }
         silence?.stop()
         silence = null
         takeSound()
+    }
+
+    /**
+     * iOS can stop showing an app as its player while the app's music goes on, tells it nothing, and never shows it
+     * again until its next start. So the first song started on returning to the app signs it up as at that start: the
+     * session given back and taken anew, in the one moment nothing sounds. Never beside a call or another app's sound,
+     * nor behind a locked screen, where iOS may refuse the session.
+     */
+    private fun renewIfAway() {
+        val app = UIApplication.sharedApplication
+        if (!wasAway || app.applicationState != UIApplicationState.UIApplicationStateActive) return
+        if (player.status.value.state.isPlaying() || !policy.undisturbed || session.otherAudioPlaying) return
+        wasAway = false
+        session.setActive(false, error = null)
+        takeSound()
+        log.debug { "signed up again ${describe()}" }
+        IosMediaCard.renew?.invoke(true)
+    }
+
+    private fun describe() = "category=${session.category} options=${session.categoryOptions} lost=$lost silence=${silence != null} " +
+        "others=${session.otherAudioPlaying} hint=${session.secondaryAudioShouldBeSilencedHint} playing=${player.status.value.state.isPlaying()}"
+
+    /** What iOS does around the app, for the log; the card is told again each time, as iOS may have dropped it. */
+    private fun observeApp(name: String?, what: String, handler: () -> Unit = {}) {
+        NSNotificationCenter.defaultCenter.addObserverForName(name, null, NSOperationQueue.mainQueue) { _ ->
+            handler()
+            log.debug { "$what ${describe()}" }
+            IosMediaCard.renew?.invoke(false)
+        }
     }
 
     private fun hasMusicSession() = !lost && session.category == AVAudioSessionCategoryPlayback &&
@@ -108,10 +151,15 @@ internal class IosSoundInterruptions(
             }
         }
         observe(AVAudioSessionRouteChangeNotification) { info ->
+            log.debug { "route changed reason=${info.number(AVAudioSessionRouteChangeReasonKey)}" }
             val gone = info.number(AVAudioSessionRouteChangeReasonKey) == AVAudioSessionRouteChangeReasonOldDeviceUnavailable.toLong()
             val onSpeaker = session.currentRoute.outputs.any { (it as? AVAudioSessionPortDescription)?.portType == AVAudioSessionPortBuiltInSpeaker }
             if (gone && onSpeaker) policy.onHeadphonesGone()
         }
+        observeApp(UIApplicationWillResignActiveNotification, "leaving")
+        observeApp(UIApplicationDidEnterBackgroundNotification, "behind") { wasAway = true }
+        observeApp(UIApplicationDidBecomeActiveNotification, "back")
+        observeApp(AVAudioSessionMediaServicesWereResetNotification, "iOS restarted its sound") { takeSound() }
         scope.launch { player.status.map { it.showsPause() }.distinctUntilChanged().collect { policy.onPlaying(it) } }
         scope.launch { watchOtherSound() }
     }
@@ -165,6 +213,7 @@ internal class IosSoundInterruptions(
             return
         }
         if (silence != null) return
+        log.debug { "silence under the other sound" }
         session.setCategory(AVAudioSessionCategoryPlayback, AVAudioSessionCategoryOptionMixWithOthers, null)
         silence = AVAudioPlayer(silentWav(), null).apply {
             numberOfLoops = -1
@@ -176,7 +225,7 @@ internal class IosSoundInterruptions(
     private fun takeSound() {
         session.setCategory(AVAudioSessionCategoryPlayback, error = null)
         lost = !session.setActive(true, error = null)
-        if (lost) log.debug { "the sound is still taken" }
+        log.debug { "took the sound ${describe()}" }
     }
 
     companion object {

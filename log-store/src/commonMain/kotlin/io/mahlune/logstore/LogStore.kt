@@ -21,6 +21,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import okio.FileSystem
 import okio.Path
+import okio.Sink
 import okio.buffer
 import okio.gzip
 import okio.use
@@ -119,8 +120,11 @@ class LogStore(
     suspend fun flush(): Unit = onDb { }
 
     /** Every stored line as text, gzip-compressed, into [path] (replaced). */
-    suspend fun exportGzip(fileSystem: FileSystem, path: Path): Unit = onDb {
-        fileSystem.sink(path).gzip().buffer().use { out ->
+    suspend fun exportGzip(fileSystem: FileSystem, path: Path): Unit = exportGzip { fileSystem.sink(path) }
+
+    /** The same into what [open] gives. */
+    suspend fun exportGzip(open: () -> Sink): Unit = onDb {
+        open().gzip().buffer().use { out ->
             var after = -1L
             var lastLaunch = ""
             while (true) {

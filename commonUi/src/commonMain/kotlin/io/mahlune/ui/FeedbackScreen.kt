@@ -25,6 +25,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +70,8 @@ import io.mahlune.ui.resources.feedback_info_note
 import io.mahlune.ui.resources.feedback_info_title
 import io.mahlune.ui.resources.feedback_intro
 import io.mahlune.ui.resources.feedback_language
+import io.mahlune.ui.resources.feedback_log_hint
+import io.mahlune.ui.resources.feedback_log_title
 import io.mahlune.ui.resources.feedback_prefilled_note
 import io.mahlune.ui.resources.feedback_reports_off_message
 import io.mahlune.ui.resources.feedback_reports_off_note
@@ -86,6 +89,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import projectcommon.error.runSuspendCatching
 
 /**
  * The drawer's Feedback section: the anonymous info a user quotes on GitHub or by email, copied by
@@ -212,6 +216,18 @@ internal fun FeedbackScreen(graph: AppGraph, onDismiss: () -> Unit) {
                         onClick = {
                             sendContactReport("Email")
                             uriHandler.openUri(currentInfo.mailtoUrl(subject))
+                        },
+                    )
+                }
+                graph.shareLog?.let { share ->
+                    ContactRow(
+                        icon = Icons.Outlined.Share,
+                        title = stringResource(Res.string.feedback_log_title),
+                        hint = stringResource(Res.string.feedback_log_hint),
+                        onClick = {
+                            scope.launch {
+                                runSuspendCatching { share() }.onFailure { log?.captureError(it, "log not shared") }
+                            }
                         },
                     )
                 }

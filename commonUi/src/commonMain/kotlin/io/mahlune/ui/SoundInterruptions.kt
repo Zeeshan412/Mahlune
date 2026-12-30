@@ -44,6 +44,9 @@ class SoundInterruptions(
     /** Music plays and nothing else is known to hold the sound. */
     val playsAlone: Boolean get() = playing && causes.isEmpty()
 
+    /** No call and no other app's sound is known of. */
+    val undisturbed: Boolean get() = causes.isEmpty()
+
     /** Every change of the player's play state, whoever made it. */
     fun onPlaying(isPlaying: Boolean) {
         if (isPlaying == playing) return

@@ -225,6 +225,8 @@ class AppGraph(
      * section, if any. Null drops the reports-off dialog and the message option from the Feedback section.
      */
     val captureFeedbackReport: (suspend (subject: String, message: String?) -> Unit)? = null,
+    /** Hands the app's log to the listener as a file, to keep or to send on; null hides the Feedback section's offer. */
+    val shareLog: (suspend () -> Unit)? = null,
     /** The OS and CPU for the Feedback section's info (e.g. "Android 16 · arm64-v8a"); null omits them. */
     val platformInfo: String? = null,
     /** The OS "save as" picker: a sink into the chosen file (the caller closes it), null when canceled.

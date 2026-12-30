@@ -1317,6 +1317,7 @@ private suspend fun buildGraph(
         captureFeedbackReport = feedback::send.takeIf { SENTRY_DSN.isNotEmpty() || api != null },
         platformInfo = "${System.getProperty("os.name")} ${System.getProperty("os.version")} · ${desktopArch()}",
         createDocument = { name, _ -> pickSaveFile(name)?.let { file -> withContext(Dispatchers.IO) { FileSystem.SYSTEM.sink(file.toOkioPath()) } } },
+        shareLog = { pickSaveFile(FEEDBACK_LOG_NAME)?.let { file -> logStore.exportGzip(FileSystem.SYSTEM, file.toOkioPath()) } },
         openDocument = { _ -> pickOpenFile()?.let { file -> withContext(Dispatchers.IO) { FileSystem.SYSTEM.source(file.toOkioPath()) } } },
         windowResizing = windowResizing,
     ) { modifier ->

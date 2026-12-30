@@ -349,6 +349,8 @@
     <string name="feedback_email_title">Email %1$s</string>
     <string name="feedback_email_hint">Private. Best for account or personal questions.</string>
     <string name="feedback_email_subject">Mahlune feedback</string>
+    <string name="feedback_log_title">Share the app’s log</string>
+    <string name="feedback_log_hint">A file of what the app did lately, to find out what went wrong. Send it only to people you trust.</string>
     <string name="feedback_prefilled_note">Both open with the info already filled in. If it’s missing, paste it — we can’t help without it.</string>
     <string name="feedback_reports_off_title">Anonymous reports are off</string>
     <string name="feedback_reports_off_message">To look into your problem we need this app’s logs. Tap Continue and Mahlune turns anonymous reports back on and sends the logs.</string>

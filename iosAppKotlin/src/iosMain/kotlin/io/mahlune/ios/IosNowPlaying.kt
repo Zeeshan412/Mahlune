@@ -40,7 +40,15 @@ import platform.MediaPlayer.MPRemoteCommandCenter
 import platform.MediaPlayer.MPRemoteCommandEvent
 import platform.MediaPlayer.MPRemoteCommandHandlerStatusCommandFailed
 import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
+import platform.UIKit.UIApplication
 import platform.UIKit.UIImage
+import platform.UIKit.beginReceivingRemoteControlEvents
+
+/** Signs the app up as the phone's player again: see [IosSoundInterruptions]. Main thread. */
+internal object IosMediaCard {
+    /** Shows the song anew; [fresh] also takes the old card down first. Null until there is a player. */
+    var renew: ((fresh: Boolean) -> Unit)? = null
+}
 
 /**
  * iOS counterpart of Android MediaSession / desktop [io.mahlune.desktop.media.connectMediaSession]:
@@ -107,6 +115,22 @@ fun connectIosMediaSession(
         val playhead = SystemPlayhead { (NSDate().timeIntervalSince1970 * 1000.0).toLong() }
         var artUrl: String? = null
         var art: MPMediaItemArtwork? = null
+        var shown: SystemPlayback? = null
+        fun show(state: SystemPlayback) {
+            val before = shown
+            if (before == null || before.playing != state.playing || before.item != state.item || (before.rate == 0f) != (state.rate == 0f)) {
+                logger?.debug { "card playing=${state.playing} rate=${state.rate} item=${state.item != null} sameSong=${before?.item == state.item}" }
+            }
+            shown = state
+            publish(state, art)
+        }
+        IosMediaCard.renew = { fresh ->
+            playhead.again()?.let { state ->
+                if (fresh) MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = null
+                UIApplication.sharedApplication.beginReceivingRemoteControlEvents()
+                show(state)
+            }
+        }
         val engineSpeed = combine(player.config, player.rateLocked) { config, locked -> if (locked) 1f else config.speed }
         combine(player.status, player.queue, player.progress, engineSpeed) { status, queue, progress, speed ->
             { playhead.update(queue.currentItem, status, progress, speed) } to queue.currentItem?.displayThumbnailUrl
@@ -116,14 +140,14 @@ fun connectIosMediaSession(
                 artUrl = url
                 art = null
             }
-            update()?.let { publish(it, art) }
+            update()?.let { show(it) }
             if (urlChanged && url != null && imageLoader != null) {
                 launch {
                     val loaded = loadArtwork(imageLoader, url, logger)
                     if (artUrl == url && loaded != null) {
                         art = loaded
                         // Where the song is by now, not where it was when the cover was asked for.
-                        playhead.again()?.let { publish(it, loaded) }
+                        playhead.again()?.let { show(it) }
                     }
                 }
             }

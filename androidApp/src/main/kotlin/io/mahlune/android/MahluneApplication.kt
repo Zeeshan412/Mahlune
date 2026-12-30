@@ -887,6 +887,11 @@ class MahluneApplication : Application() {
                     }
                 }
             },
+            shareLog = {
+                documentCreator?.invoke(FEEDBACK_LOG_NAME, "application/gzip")?.let { uri ->
+                    logStore.exportGzip { contentResolver.openOutputStream(uri, "wt")?.sink() ?: error("no output stream for $uri") }
+                }
+            },
             openDocument = { mimeTypes ->
                 documentOpener?.invoke(mimeTypes)?.let { uri ->
                     withContext(Dispatchers.IO) {

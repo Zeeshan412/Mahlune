@@ -69,6 +69,7 @@ internal class IosStayAwake(
     }
 
     private fun playSilence(on: Boolean) {
+        log.debug { "silence while waiting for sound on=$on" }
         silence?.stop()
         silence = if (!on) null else AVAudioPlayer(silentWav(), null).apply {
             numberOfLoops = -1
