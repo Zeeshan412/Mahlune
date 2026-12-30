@@ -102,8 +102,10 @@ jobs:
           set -euo pipefail
           mkdir -p check
           sudo apt-get update
+          # The runner has no desktop, so no folder for the package's menu entry.
+          sudo mkdir -p /usr/share/desktop-directories /usr/share/applications
           sudo apt-get install -y ./deb/*.deb
-          sudo apt-get install -y --no-install-recommends xvfb imagemagick pulseaudio
+          sudo apt-get install -y --no-install-recommends xvfb imagemagick pulseaudio sqlite3
           pulseaudio --start --exit-idle-time=-1 || true
           dpkg-deb -I deb/*.deb > check/package.txt
           dpkg -L mahlune > check/files.txt
@@ -115,6 +117,9 @@ jobs:
           app=$!
           for shot in 1 2; do sleep 20; import -window root "check/screen-$shot.png"; done
           cp ~/.mahlune/*.db* check/ || true
+          if sqlite3 ~/.mahlune/logs.db "select message from log_line where message like '%did not load%'" | grep .; then
+            echo 'the media library did not load'; exit 1
+          fi
           kill -0 "$app" || { echo 'the app is not running 40 seconds after it was started'; tail -50 check/output.txt; exit 1; }
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

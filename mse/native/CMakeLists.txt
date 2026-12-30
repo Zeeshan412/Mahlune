@@ -110,9 +110,9 @@ if(APPLE)
     "-Wl,-rpath,${FFMPEG_ROOT}/lib"
     "-Wl,-headerpad_max_install_names")
 elseif(UNIX)
-  target_link_options(mseffmpegjni PRIVATE
-    "-Wl,-rpath,\$ORIGIN"
-    "-Wl,-rpath,${FFMPEG_ROOT}/lib")
+  # A property, not a link option: CMake escapes $ORIGIN for the generator it writes, where an option
+  # reached the linker as $$ORIGIN and the packaged app found no libav.
+  set_target_properties(mseffmpegjni PROPERTIES BUILD_RPATH "$ORIGIN;${FFMPEG_ROOT}/lib")
   # libpulse-simple is dlopen'd by aq_pulse.c; only its headers are needed here.
   find_path(PULSE_INCLUDE_DIR pulse/simple.h REQUIRED)
   target_sources(mseffmpegjni PRIVATE aq_pulse.c mse_hwdev.c vpipe_hw_linux.c)

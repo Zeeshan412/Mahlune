@@ -567,7 +567,7 @@ if (hostOs == "linux") {
             val control = File(root, "DEBIAN/control")
             control.writeText(control.readText().trimEnd() + "\nHomepage: https://github.com/Zeeshan412/Mahlune\n")
             root.walk().filter { it.isFile && it.name.endsWith(".desktop") }.forEach {
-                val lines = it.readLines().map { line -> if (line.startsWith("Exec=")) "$line %F" else line }
+                val lines = it.readLines().filterNot { line -> line.startsWith("MimeType=") }.map { line -> if (line.startsWith("Exec=")) "$line %F" else line }
                 it.writeText((lines + "StartupWMClass=io-mahlune-desktop-MainKt" + "MimeType=$linuxMimeTypes").joinToString("\n", postfix = "\n"))
             }
             run("dpkg-deb", "--root-owner-group", "--build", root.path, deb.path)
