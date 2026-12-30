@@ -1150,6 +1150,11 @@ private fun AppRoot(
                                     websiteUrl = AppLinks(config).website,
                                     onSelect = selectSection,
                                     playOnTv = playOnTv,
+                                    youTube = YouTubeAccountUi(profileReady, signedIn, account).takeUnless { graph.guest },
+                                    onSignIn = openLogin,
+                                    onOpenAccount = openAccountLibrary,
+                                    onSwitchAccount = openSwitchAccount,
+                                    onSignOut = { accountController.signOut() },
                                 ),
                                 expanded = railExpanded,
                                 tvRailFocused = tvRailFocused,
@@ -1189,7 +1194,7 @@ private fun AppRoot(
                                         startInset = WindowInsets.safeDrawing.asPaddingValues()
                                             .calculateStartPadding(LocalLayoutDirection.current),
                                         playOnTv = playOnTv,
-                                        youTube = YouTubeAccountUi(profileReady, signedIn, account),
+                                        youTube = YouTubeAccountUi(profileReady, signedIn, account).takeUnless { graph.guest },
                                         onSignIn = {
                                             openLogin()
                                             scope.launch { drawer.close() }

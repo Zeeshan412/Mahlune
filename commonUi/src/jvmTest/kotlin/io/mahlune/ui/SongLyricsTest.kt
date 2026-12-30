@@ -81,6 +81,46 @@ class SongLyricsTest {
     fun anotherArtistsSongIsRefused() =
         assertNull(pickLyrics(listOf(row("Harbour", "Somebody Else", 120.0)), "Harbour", "Low Orbit", 200_000))
 
+    private fun song(title: String, artist: String?, seconds: Int, vararg rows: JsonObject) =
+        pickLyrics(rows.toList(), title, artist, seconds * 1_000L)?.lines?.first { it.text.isNotEmpty() }?.text
+
+    @Test
+    fun anotherSingersSongOfTheSameLengthIsRefused() {
+        val cassie = row("Excuses", "Cassie", 177.0, "[00:01.00]Learning how to say no")
+        val dhillon = row("Excuses", "AP Dhillon • Gurinder Gill • Intense", 178.0, "[00:01.00]Mere dil naal")
+        val title = "Excuses (Official Video) | AP Dhillon | Gurinder Gill"
+        assertEquals("Mere dil naal", song(title, "Run-Up Records", 176, cassie, dhillon))
+        assertNull(song("Excuses", "AP Dhillon", 177, cassie))
+    }
+
+    @Test
+    fun aSharedSurnameIsNotTheSameSinger() =
+        assertNull(song("Kinare", "Arijit Singh", 200, row("Kinare", "Diljit Singh", 200.0)))
+
+    @Test
+    fun aSongWithAShorterNameIsRefused() =
+        assertNull(song("Tum Hi Ho", "Arijit Singh", 262, row("Tum", "Arijit Singh", 262.0)))
+
+    @Test
+    fun aLabelsUploadNeedsMostRowsToAgreeOnTheSinger() {
+        val one = row("Harbour", "Low Orbit", 200.0, "[00:01.00]Right")
+        val same = row("Harbour", "Low Orbit & Friend", 201.0, "[00:01.00]Right")
+        val other = row("Harbour", "Somebody Else", 200.0, "[00:01.00]Wrong")
+        assertEquals("Right", song("Harbour", "Some Records", 200, other, one, same))
+        assertNull(song("Harbour", "Some Records", 200, one, other))
+    }
+
+    @Test
+    fun commonWaysToNameAVideoStillMatch() {
+        val r = "[00:01.00]Right"
+        assertEquals("Right", song("Tum Hi Ho (Full Song) Aashiqui 2", "T-Series", 262, row("Tum Hi Ho", "Arijit Singh, Mithoon", 262.0, r)))
+        assertEquals("Right", song("Pasoori | Ali Sethi x Shae Gill | Coke Studio Season 14", "Coke Studio Pakistan", 225, row("Pasoori", "Shae Gill • Ali Sethi", 224.0, r)))
+        assertEquals("Right", song("Iraaday", "Abdul Hannan", 187, row("Abdul Hannan & Rovalio - Iraaday", "Abdul Hannan", 187.0, r)))
+        assertEquals("Right", song("Kesariya - Brahmāstra | Ranbir Kapoor", "Sony Music India", 172, row("Kesariya (From \"Brahmastra\")", "Pritam", 172.0, r)))
+        assertEquals("Right", song("Tu Hai Kahaan", "AUR", 264, row("Tu hai kahan", "AUR", 263.0, r)))
+        assertEquals("Right", song("Afsanay", "YoungStunners", 200, row("Afsanay", "Young Stunners", 200.0, r)))
+    }
+
     @Test
     fun aRomanVersionIsPickedOverHindiAndUrduScript() {
         val urdu = row("Harbour", "Nadia", 200.0, "[00:01.00]تم کہاں ہو")

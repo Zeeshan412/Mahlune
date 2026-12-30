@@ -1,6 +1,7 @@
 package io.mahlune.ui
 
 import androidx.compose.foundation.layout.height
+import io.mahlune.dynamicengine.yt.YtAccountInfo
 import io.mahlune.ui.resources.signin_preface_title
 import io.mahlune.ui.resources.settings_youtube_account
 import androidx.compose.ui.semantics.Role
@@ -115,7 +116,7 @@ internal fun AppDrawer(
     startInset: Dp = 0.dp,
     /** "Play on TV", or null while the account has no other device to play on. */
     playOnTv: PlayOnTvEntry? = null,
-    /** The YouTube account, shown over the sections on a phone. */
+    /** The YouTube account, shown over the sections; null in a guest launch, which has none. */
     youTube: YouTubeAccountUi? = null,
     onSignIn: () -> Unit = {},
     onSwitchAccount: () -> Unit = {},
@@ -135,7 +136,7 @@ internal fun AppDrawer(
             val updateWaiting = updateStatus is AppUpdateStatus.Offered
             DrawerHeader(appVersion, premium, onCheckUpdate, updateWaiting, websiteUrl)
             HorizontalDivider(color = DesignColors.Divider)
-            if (phoneLook && youTube != null) {
+            if (youTube != null) {
                 DrawerAccount(youTube, onSignIn, onSwitchAccount, onSignOut)
                 HorizontalDivider(color = DesignColors.Divider)
             }
@@ -167,13 +168,17 @@ internal fun AppDrawer(
 
 /** Who is signed in to YouTube, with sign out and switch; or the way to sign in. */
 @Composable
-private fun DrawerAccount(youTube: YouTubeAccountUi, onSignIn: () -> Unit, onSwitchAccount: () -> Unit, onSignOut: () -> Unit) {
-    val account = youTube.account
+internal fun DrawerAccount(youTube: YouTubeAccountUi, onSignIn: () -> Unit, onSwitchAccount: () -> Unit, onSignOut: () -> Unit) {
     when {
         !youTube.ready -> Box(Modifier.fillMaxWidth().height(74.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
         }
-        youTube.signedIn && account != null -> AccountCard(account, onSignOut, onSwitchAccount)
+        // Offline YouTube has not said whose account it is; it is signed in all the same.
+        youTube.signedIn -> AccountCard(
+            youTube.account ?: YtAccountInfo(signedIn = true, name = stringResource(Res.string.settings_youtube_account)),
+            onSignOut,
+            onSwitchAccount,
+        )
         else -> Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
             Text(
                 stringResource(Res.string.settings_youtube_account),

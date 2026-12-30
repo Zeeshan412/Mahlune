@@ -26,6 +26,12 @@ class RomanHindiTest {
     }
 
     @Test
+    fun spellsPunjabiToo() {
+        assertEquals("Mere dil naal lare ni", romanHindiLine("ਮੇਰੇ ਦਿਲ ਨਾਲ ਲਾਰੇ ਨੀ"))
+        assertEquals("Lambo truck vich gedi Hollywood", romanHindiLine("Lambo truck ਵਿੱਚ ਗੇੜੀ Hollywood"))
+    }
+
+    @Test
     fun leavesOtherWordsAlone() {
         assertEquals("Baby, I love you", romanHindiLine("Baby, I love you"))
         assertEquals("OK dil 21.", romanHindi("OK दिल २१।"))

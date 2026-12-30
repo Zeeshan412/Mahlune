@@ -27,6 +27,8 @@ let selectedVss: string | null = null;
 let captionOn = false;
 let preferVss: string | null = null;
 let preferLanguage: string | null = null;
+/* The pick was speech recognition or a machine translation, not captions a person wrote. */
+let preferAuto = false;
 let cues: Cue[] = [];
 let mintPo: ((id: string) => Promise<string>) | null = null;
 let sessionSink: PipeSink | null = null;
@@ -180,8 +182,11 @@ export function setCaptionPreference(visible: boolean, key: string | null): void
   captionOn = visible;
   if (key) {
     const track = findTrack(key);
-    preferVss = track ? track.vssId : null;
-    preferLanguage = track ? track.languageCode : key;
+    /* A pick made on an earlier video may not be in this one: its id still tells the language. */
+    const id = /^(a?)\.([^.>]+)[^>]*(?:>(.+))?$/.exec(key);
+    preferVss = track || id ? key : null;
+    preferLanguage = track ? track.languageCode : id ? id[3] || id[2]! : key;
+    preferAuto = track ? track.kind === "asr" || track.kind === "asrt" : !!id && !!(id[1] || id[3]);
   }
   selectedVss = captionOn ? pickTrack() : null;
   cues = [];
@@ -189,23 +194,34 @@ export function setCaptionPreference(visible: boolean, key: string | null): void
   if (captionsChanged) captionsChanged();
 }
 
-/** Exact pick, then the same language (human before auto), then auto-generated, then any. */
+/**
+ * Exact pick, then the same language written by a person, then, for a viewer who picked automatic captions, the
+ * automatic ones in that language. Never another language: speech recognition mishears songs, often as Hindi.
+ */
 function pickTrack(): string | null {
   if (preferVss && findTrack(preferVss)) return preferVss;
-  let sameLanguageAuto: CaptionTrack | null = null;
-  let firstAuto: CaptionTrack | null = null;
-  let firstHuman: CaptionTrack | null = null;
+  let best: CaptionTrack | null = null;
+  let bestRank = 0;
   for (let i = 0; i < tracks.length; i++) {
     const track = tracks[i]!;
-    if (track.languageCode === preferLanguage) {
-      if (track.kind !== "asr" && track.kind !== "asrt") return track.vssId;
-      if (!sameLanguageAuto || sameLanguageAuto.kind === "asrt") sameLanguageAuto = track;
+    if (!sameLanguage(track.languageCode)) continue;
+    const auto = track.kind === "asr" || track.kind === "asrt";
+    if (auto && !preferAuto) continue;
+    const rank =
+      (track.kind === "asrt" ? 1 : auto ? 2 : 3) * 2 + (track.languageCode === preferLanguage ? 1 : 0);
+    if (rank > bestRank) {
+      best = track;
+      bestRank = rank;
     }
-    if (track.kind === "asr" && !firstAuto) firstAuto = track;
-    if (track.kind !== "asr" && track.kind !== "asrt" && !firstHuman) firstHuman = track;
   }
-  const picked = sameLanguageAuto || firstAuto || firstHuman;
-  return picked ? picked.vssId : null;
+  return best ? best.vssId : null;
+}
+
+/** "en" and "en-GB" are one language; "zh-Hans" and "zh-Hant" are not. */
+function sameLanguage(code: string): boolean {
+  if (!preferLanguage) return false;
+  if (code === preferLanguage) return true;
+  return code.indexOf(preferLanguage + "-") === 0 || preferLanguage.indexOf(code + "-") === 0;
 }
 
 function findTrack(vss: string): CaptionTrack | null {

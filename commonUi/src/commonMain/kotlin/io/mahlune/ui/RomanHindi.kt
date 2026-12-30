@@ -1,8 +1,12 @@
 package io.mahlune.ui
 
-/** [text] with every word in Hindi script spelled the way people type it: "तुम क्या कर रहे हो" is "tum kya kar rahe ho". */
+/** [text] with every word in Hindi or Punjabi script spelled the way people type it: "तुम क्या कर रहे हो" is "tum kya kar rahe ho". */
 internal fun romanHindi(text: String): String {
-    if (text.none(::isDevanagari)) return text
+    if (text.none(::isHindiOrPunjabi)) return text
+    return romanDevanagari(if (text.any(::isGurmukhi)) devanagari(text) else text)
+}
+
+private fun romanDevanagari(text: String): String {
     val out = StringBuilder()
     var i = 0
     while (i < text.length) {
@@ -19,13 +23,40 @@ internal fun romanHindi(text: String): String {
 
 /** [romanHindi] for a line on its own, which starts with a capital. */
 internal fun romanHindiLine(text: String): String {
-    if (text.none(::isDevanagari)) return text
+    if (text.none(::isHindiOrPunjabi)) return text
     val roman = romanHindi(text)
     val first = roman.indexOfFirst { it.isLetter() }
     return if (first < 0) roman else roman.replaceRange(first, first + 1, roman[first].uppercase())
 }
 
-internal fun isDevanagari(c: Char): Boolean = c in '\u0900'..'\u097F'
+private fun isDevanagari(c: Char): Boolean = c in '\u0900'..'\u097F'
+
+/** Punjabi's script. */
+private fun isGurmukhi(c: Char): Boolean = c in '\u0A00'..'\u0A7F'
+
+internal fun isHindiOrPunjabi(c: Char): Boolean = isDevanagari(c) || isGurmukhi(c)
+
+/** Punjabi letters as their Hindi ones, which Unicode keeps in the same order; only the signs for a nasal and a doubled sound differ. */
+private fun devanagari(text: String): String = buildString {
+    var doubled = false
+    for (c in text) {
+        val hindi = when {
+            c == TIPPI -> ANUSVARA
+            isGurmukhi(c) -> c - ('\u0A00' - '\u0900')
+            else -> c
+        }
+        if (c == ADDAK) {
+            doubled = true
+            continue
+        }
+        if (doubled && Consonants[hindi] != null) append(hindi).append(VIRAMA)
+        doubled = false
+        append(hindi)
+    }
+}
+
+private const val TIPPI = '\u0A70'
+private const val ADDAK = '\u0A71'
 
 private const val ZWNJ = '\u200C'
 private const val ZWJ = '\u200D'
@@ -61,7 +92,7 @@ private val Vowels = mapOf(
 private val Usual = mapOf(
     "में" to "mein", "मैं" to "main", "नहीं" to "nahin", "यह" to "yeh", "वह" to "woh", "वो" to "woh", "ये" to "yeh", "न" to "na", "ना" to "na",
     "माँ" to "maa", "मां" to "maa", "क्यों" to "kyun", "क्यूँ" to "kyun", "क्यूं" to "kyun", "हूँ" to "hoon", "हूं" to "hoon", "ॐ" to "om",
-    "मैंने" to "maine", "कुछ" to "kuch", "यूँ" to "yun", "यूं" to "yun", "केसरिया" to "kesariya", "हम" to "hum", "तुम्हें" to "tumhein", "हमें" to "humein", "उन्हें" to "unhein", "इन्हें" to "inhein", "जिन्हें" to "jinhein",
+    "विच्च" to "vich", "मैंने" to "maine", "कुछ" to "kuch", "यूँ" to "yun", "यूं" to "yun", "केसरिया" to "kesariya", "हम" to "hum", "तुम्हें" to "tumhein", "हमें" to "humein", "उन्हें" to "unhein", "इन्हें" to "inhein", "जिन्हें" to "jinhein",
 )
 
 private fun romanWord(word: String): String {

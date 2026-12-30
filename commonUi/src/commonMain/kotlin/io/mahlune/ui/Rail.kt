@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -90,6 +91,8 @@ import io.mahlune.ui.resources.cd_play
 import io.mahlune.ui.resources.cd_stop_dismiss
 import io.mahlune.ui.resources.remote_play_menu
 import io.mahlune.ui.resources.remote_play_playing_on
+import io.mahlune.ui.resources.settings_youtube_account
+import io.mahlune.ui.resources.signin_preface_title
 import io.mahlune.ui.strings.stringResource
 
 private val RailMinWindowWidth = 750.dp
@@ -176,6 +179,12 @@ internal class RailContent(
     val websiteUrl: String,
     val onSelect: (AppSection) -> Unit,
     val playOnTv: PlayOnTvEntry? = null,
+    /** The YouTube account over the sections; null in a guest launch, which has none. */
+    val youTube: YouTubeAccountUi? = null,
+    val onSignIn: () -> Unit = {},
+    val onOpenAccount: () -> Unit = {},
+    val onSwitchAccount: () -> Unit = {},
+    val onSignOut: () -> Unit = {},
 )
 
 /**
@@ -534,6 +543,17 @@ private fun ColumnScope.RailSections(
                 .padding(vertical = DesignSpacing.Space4),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            rail.youTube?.let { youTube ->
+                if (expanded) {
+                    DrawerAccount(youTube, rail.onSignIn, rail.onSwitchAccount, rail.onSignOut)
+                } else {
+                    RailAccountItem(youTube, onClick = if (youTube.signedIn) rail.onOpenAccount else rail.onSignIn)
+                }
+                HorizontalDivider(
+                    color = DesignColors.Divider,
+                    modifier = Modifier.padding(horizontal = if (expanded) 0.dp else DesignSpacing.Space8, vertical = DesignSpacing.Space4),
+                )
+            }
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = DesignSpacing.Space8),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -580,6 +600,34 @@ private fun ColumnScope.RailSections(
         }
     }
 }
+
+/** The collapsed rail's account: its photo, or a person to sign in with. */
+@Composable
+private fun RailAccountItem(youTube: YouTubeAccountUi, onClick: () -> Unit) {
+    val account = youTube.account
+    when {
+        !youTube.ready -> Spacer(Modifier.size(RailItemTarget))
+        youTube.signedIn && account != null -> {
+            val name = account.name ?: stringResource(Res.string.settings_youtube_account)
+            Box(
+                Modifier.size(RailItemTarget).focusClip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = name },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(RailAccountPicture).a11ySilent()) { AccountPicture(account) }
+            }
+        }
+        else -> RailIconItem(
+            Icons.Outlined.AccountCircle,
+            stringResource(if (youTube.signedIn) Res.string.settings_youtube_account else Res.string.signin_preface_title),
+            active = false,
+            focusRequester = null,
+            accent = !youTube.signedIn,
+            onClick = onClick,
+        )
+    }
+}
+
+private val RailAccountPicture = 36.dp
 
 @Composable
 private fun RailIconItem(
