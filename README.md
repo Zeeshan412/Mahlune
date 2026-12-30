@@ -25,7 +25,10 @@
 
 ## Download
 
-The first Mahlune release is being tested. When it is ready, it will be on the [releases page](https://github.com/Zeeshan412/Mahlune/releases).
+Get the newest version from the [releases page](https://github.com/Zeeshan412/Mahlune/releases/latest):
+
+- **Android phone or tablet:** the file ending in `Android-Phone-and-Tablet.apk`. If it does not install on an old device, take `Android-Old-Phone-and-Tablet.apk`.
+- **iPhone or iPad:** the `.ipa` file, installed with [SideStore](https://sidestore.io).
 
 Only install Mahlune from there. A fake copy can steal your Google account when you sign in.
 
