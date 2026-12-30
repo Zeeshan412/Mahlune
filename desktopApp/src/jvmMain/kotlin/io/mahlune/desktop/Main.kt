@@ -235,6 +235,7 @@ import okio.FileSystem
 import okio.Path.Companion.toOkioPath
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.painterResource
+import projectcommon.error.runSuspendCatching
 import projectcommon.error.PLAYBACK_UNAVAILABLE_CODE
 import projectcommon.error.TechnicalException
 import java.awt.BorderLayout
@@ -1337,6 +1338,11 @@ private suspend fun buildGraph(
         }
     } else {
         rootLogger.fork("now-playing").log(Logger.Level.INFO, "dev workspace: no OS media session (MAHLUNE_DEV_MEDIA_SESSION=1 opens one)")
+    }
+    // The song of the last run is back in the player, paused where it was.
+    CoroutineScope(Dispatchers.Default).launch {
+        runSuspendCatching { graph.restoreLastQueue() }
+            .onFailure { rootLogger.fork("play-again").captureError(it, "last queue not restored") }
     }
     return graph
 }
