@@ -1115,6 +1115,7 @@ private fun AppRoot(
                 // Fully covering Now Playing is opaque: skip drawing the feed/mini-player under it
                 // (4× GPU overdraw). Draw them again as soon as the sheet peeks so dismiss reveals.
                 val drawShell = !nowPlayingOpen || nowPlayingPeeking || !nowPlayingArrived
+                val musicSpin = rememberMusicSpin(coordinator.player, visible = drawShell)
                 Box(
                     Modifier.fillMaxSize()
                         .drawWithContent { if (drawShell) drawContent() }
@@ -1598,7 +1599,7 @@ private fun AppRoot(
                     // carries its remembered state across a switch instead of re-creating it.
                     val latestShellContent by rememberUpdatedState(shellContent)
                     val movableShell = remember { movableContentOf { latestShellContent() } }
-                    if (!shellHidden) shellFrame(movableShell)
+                    if (!shellHidden) CompositionLocalProvider(LocalMusicSpin provides musicSpin) { shellFrame(movableShell) }
                 }
                 var updatePrompt by remember { mutableStateOf(false) }
                 UpdateDialog(graph, recheck = updateRecheck, onShowing = { updatePrompt = it })

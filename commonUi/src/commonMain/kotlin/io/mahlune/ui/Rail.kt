@@ -613,7 +613,7 @@ private fun RailAccountItem(youTube: YouTubeAccountUi, onClick: () -> Unit) {
                 Modifier.size(RailItemTarget).focusClip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = name },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(RailAccountPicture).a11ySilent()) { AccountPicture(account) }
+                Box(Modifier.size(RailAccountPicture).spinsWithMusic().a11ySilent()) { AccountPicture(account) }
             }
         }
         else -> RailIconItem(

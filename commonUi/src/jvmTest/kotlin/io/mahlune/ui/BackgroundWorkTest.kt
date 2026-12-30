@@ -36,10 +36,10 @@ class BackgroundWorkTest {
     private fun prepared(playing: Boolean = true, buffering: Boolean = false, ended: Boolean = false) =
         PlaybackStatus(PlaybackState.Prepared(playing, buffering, ended), playWhenReady = true)
 
-    private fun awake(first: PlaybackStatus, test: TestScope.(MutableStateFlow<PlaybackStatus>, () -> Boolean) -> Unit) = runTest {
+    private fun awake(first: PlaybackStatus, recovering: MutableStateFlow<Boolean> = MutableStateFlow(false), test: TestScope.(MutableStateFlow<PlaybackStatus>, () -> Boolean) -> Unit) = runTest {
         val status = MutableStateFlow(first)
         var on = false
-        backgroundScope.launch { awaitsSound(status).collect { on = it } }
+        backgroundScope.launch { awaitsSound(status, recovering).collect { on = it } }
         runCurrent()
         test(status) { runCurrent(); on }
     }
@@ -68,9 +68,23 @@ class BackgroundWorkTest {
         testScheduler.advanceTimeBy(181_000) // It never loads.
         assertEquals(false, on())
         status.value = PlaybackStatus(PlaybackState.Error(PlayerError("E", "failed")), playWhenReady = true)
+        testScheduler.advanceTimeBy(2_001) // Nobody tries it again.
         assertEquals(false, on())
         status.value = PlaybackStatus(PlaybackState.Idle, playWhenReady = false) // Paused.
         assertEquals(false, on())
+    }
+
+    @Test
+    fun staysAwakeWhileAFailedSongIsTriedAgain() {
+        val recovering = MutableStateFlow(true)
+        awake(PlaybackStatus(PlaybackState.Error(PlayerError("E", "failed")), playWhenReady = true), recovering) { _, on ->
+            testScheduler.advanceTimeBy(20 * 60_000)
+            assertEquals(true, on())
+            recovering.value = false
+            on()
+            testScheduler.advanceTimeBy(2_001)
+            assertEquals(false, on())
+        }
     }
 
     private object NoScratch : DownloadScratch {

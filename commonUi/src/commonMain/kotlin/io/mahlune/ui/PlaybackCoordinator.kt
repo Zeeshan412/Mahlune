@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -57,8 +58,13 @@ class PlaybackCoordinator(
     private val log = graph.logger?.fork("player")
     private val playHistory = graph.playHistory
     private val mediaStore = graph.mediaStore
+    private val recovery = PlaybackRecovery(local, log)
+
+    /** True while a song that failed is still to be tried again or passed over: the phone must stay awake for it. */
+    val recovering: StateFlow<Boolean> get() = recovery.recovering
 
     init {
+        scope.launch(Dispatchers.Main) { recovery.run() }
         // The player surfaces failure as state, not a throw — this transition IS the job-death
         // frame, so the one crash record per technical playback failure is captured here. A
         // playability verdict is the user's to act on: a warning, not a crash.

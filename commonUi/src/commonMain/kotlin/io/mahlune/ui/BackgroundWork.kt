@@ -10,6 +10,7 @@ import io.mahlune.settings.SettingsStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -24,12 +25,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 
 /**
- * True while music is meant to play but makes no sound: between two songs, and while one loads or buffers. It gives up
- * after a while, so a song that never comes does not keep the phone awake.
+ * True while music is meant to play but makes no sound: between two songs, while one loads or buffers, and while a failed
+ * one is tried again ([PlaybackCoordinator.recovering]). It gives up after a while, so a song that never comes does not keep the phone awake.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-fun awaitsSound(status: Flow<PlaybackStatus>): Flow<Boolean> = status
-    .map { it.silentFor() }
+fun awaitsSound(status: Flow<PlaybackStatus>, recovering: Flow<Boolean>): Flow<Boolean> = combine(status, recovering) { now, again -> now.silentFor(again) }
     .distinctUntilChanged()
     .transformLatest { patience ->
         emit(patience > 0)
@@ -41,10 +41,12 @@ fun awaitsSound(status: Flow<PlaybackStatus>): Flow<Boolean> = status
     .distinctUntilChanged()
 
 /** How long to wait for sound from here, in milliseconds; 0 where none is to come, or it is there. */
-private fun PlaybackStatus.silentFor(): Long {
+private fun PlaybackStatus.silentFor(recovering: Boolean): Long {
     val now = state
     return when {
-        !playWhenReady || now is PlaybackState.Error -> 0
+        !playWhenReady -> 0
+        // The recovery ends by itself; just failed, it is about to begin.
+        now is PlaybackState.Error -> if (recovering) RECOVERY_MS else RECOVERY_BEGINS_MS
         now.isEnded() -> NEXT_SONG_MS
         now is PlaybackState.Prepared && now.playWhenReady && !now.buffering -> 0
         else -> LOADING_MS
@@ -54,6 +56,8 @@ private fun PlaybackStatus.silentFor(): Long {
 /** The queue may be over, or its next page still on its way. */
 private const val NEXT_SONG_MS = 10_000L
 private const val LOADING_MS = 180_000L
+private const val RECOVERY_BEGINS_MS = 2_000L
+private const val RECOVERY_MS = 45 * 60_000L
 
 /** True while a download runs or waits for its turn. */
 fun DownloadService.working(): Flow<Boolean> = changes

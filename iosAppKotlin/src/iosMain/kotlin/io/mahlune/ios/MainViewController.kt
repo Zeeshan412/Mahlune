@@ -449,7 +449,7 @@ private suspend fun buildIosGraph(container: UIView): AppGraph {
             .onFailure { rootLogger.fork("play-again").captureError(it, "last queue not restored") }
     }
     IosSoundInterruptions(graph.localPlayer, settings, background, rootLogger.fork("calls")).also { IosSoundInterruptions.current = it }.start()
-    IosStayAwake(graph.localPlayer, downloads, InterruptedDownloads(downloads, settings), background, rootLogger.fork("awake")).start()
+    IosStayAwake(graph.localPlayer, graph.playback.recovering, downloads, InterruptedDownloads(downloads, settings), background, rootLogger.fork("awake")).start()
     IosPipHost.hole = mseHole
     IosPipHost.pip = graph.pip
     IosPipHost.player = player

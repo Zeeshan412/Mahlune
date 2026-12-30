@@ -71,6 +71,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -218,7 +219,7 @@ class PlaybackService : MediaLibraryService() {
                 isPlaying(status, queue) to queue.currentItem
             }.distinctUntilChanged().collect { updateNotification() }
         }
-        holdLocksWhilePlaying(player)
+        holdLocksWhilePlaying(player, graph.playback.recovering)
         ready.complete(Unit)
         readyFuture.set(Unit)
     }
@@ -915,7 +916,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    private fun holdLocksWhilePlaying(player: Player) {
+    private fun holdLocksWhilePlaying(player: Player, recovering: Flow<Boolean>) {
         val power = getSystemService(POWER_SERVICE) as PowerManager
         val wifi = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
         val wake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Mahlune:playback")
@@ -927,11 +928,12 @@ class PlaybackService : MediaLibraryService() {
             .apply { setReferenceCounted(false) }
             .also { wifiLock = it }
         serviceScope.launch {
-            combine(player.status, player.queue) { status, queue ->
+            combine(player.status, player.queue, recovering) { status, queue, again ->
                 // The wifi lock is only worth its battery cost when something in the queue streams;
                 // pure-local playback keeps just the partial wake lock (legacy useWifi gating).
-                // The play intent outlives a failed load and the queue's end, where nothing plays.
-                val active = isPlaying(status, queue) && status.state !is PlaybackState.Error && !status.state.isEnded()
+                // The play intent outlives a failed load and the queue's end, where nothing plays; a failed song
+                // still to be tried again needs the phone awake for it.
+                val active = isPlaying(status, queue) && (again || status.state !is PlaybackState.Error) && !status.state.isEnded()
                 active to queue.items.any { it is PlayableItem.YtMedia }
             }.distinctUntilChanged().collectLatest { (playing, online) ->
                 if (playing) {

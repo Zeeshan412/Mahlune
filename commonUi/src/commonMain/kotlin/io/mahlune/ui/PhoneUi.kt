@@ -96,11 +96,11 @@ internal fun GlassCircleButton(
 /** The signed-in YouTube account, for the button that opens the side panel; null when signed out. */
 internal val LocalYouTubeProfile = staticCompositionLocalOf<YtAccountInfo?> { null }
 
-/** The top bar's way to the side panel: the YouTube account's picture, or a person. */
+/** The top bar's way to the side panel: the YouTube account's picture, which turns while music plays, or a person. */
 @Composable
 internal fun ProfileButton(onClick: () -> Unit) {
     val profile = LocalYouTubeProfile.current
-    val picture: (@Composable () -> Unit)? = profile?.let { { Box(Modifier.size(36.dp).a11ySilent()) { AccountPicture(it) } } }
+    val picture: (@Composable () -> Unit)? = profile?.let { { Box(Modifier.size(36.dp).spinsWithMusic().a11ySilent()) { AccountPicture(it) } } }
     GlassCircleButton(Icons.Rounded.Person, stringResource(Res.string.cd_menu), content = picture, onClick = onClick)
 }
 

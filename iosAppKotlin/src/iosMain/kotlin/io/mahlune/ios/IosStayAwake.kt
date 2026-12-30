@@ -9,6 +9,7 @@ import kmpcommon.log.Logger
 import kmpcommon.log.debug
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import platform.AVFAudio.AVAudioPlayer
 import platform.Foundation.NSNotificationCenter
@@ -26,6 +27,8 @@ import projectcommon.error.runSuspendCatching
 @OptIn(ExperimentalForeignApi::class)
 internal class IosStayAwake(
     private val player: Player,
+    /** A failed song is still to be tried again. */
+    private val recovering: Flow<Boolean>,
     private val downloads: DownloadService,
     private val interrupted: InterruptedDownloads,
     private val scope: CoroutineScope,
@@ -38,7 +41,7 @@ internal class IosStayAwake(
 
     fun start() {
         scope.launch {
-            awaitsSound(player.status).collect { on ->
+            awaitsSound(player.status, recovering).collect { on ->
                 awaitingSound = on
                 hold()
                 playSilence(on)
