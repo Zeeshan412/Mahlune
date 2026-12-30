@@ -317,7 +317,7 @@ private var mainWindow: Frame? = null
 
 fun main(args: Array<String>) {
     if (isWindows) WindowsAppId.claim(rootLogger.fork("app-id"))
-    defaultLinuxSoftwareRendering()
+    softwareRenderingBesideNvidia()
     dataDirSetup
         .onSuccess { it.report(mahluneDataDir(), rootLogger.fork("data-dir")) }
         .onFailure { error ->
@@ -1930,14 +1930,14 @@ private fun applyWindowChrome(dark: Boolean) {
 }
 
 /**
- * GPU skiko is not trustworthy on Linux: NVIDIA's GL and Vulkan under Xwayland render frames that
- * never reach the screen, and nothing errors for skiko to fall back on. SKIKO_RENDER_API or
- * -Dskiko.renderApi opts back into the GPU.
+ * The GPU draws on Linux as everywhere else (the CPU manages 10 frames a second on the lyrics page, the GPU 60),
+ * except beside NVIDIA's own driver: its GL and Vulkan under Xwayland render frames that never reach the screen,
+ * and nothing errors for skiko to fall back on. SKIKO_RENDER_API or -Dskiko.renderApi overrides either.
  */
-private fun defaultLinuxSoftwareRendering() {
-    if (!System.getProperty("os.name").lowercase().contains("linux")) return
+private fun softwareRenderingBesideNvidia() {
+    if (!isLinux) return
     if (System.getenv("SKIKO_RENDER_API") != null || System.getProperty("skiko.renderApi") != null) return
-    System.setProperty("skiko.renderApi", "SOFTWARE_FAST")
+    if (File("/proc/driver/nvidia/version").exists()) System.setProperty("skiko.renderApi", "SOFTWARE_FAST")
 }
 
 private val LocalAppWindow = staticCompositionLocalOf<java.awt.Window?> { null }
