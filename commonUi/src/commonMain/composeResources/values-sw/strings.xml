@@ -112,7 +112,6 @@
     <string name="playlist_saved">Imehifadhiwa kwenye maktaba yako</string>
     <string name="playlist_removed">Imeondolewa kwenye maktaba yako</string>
     <string name="menu_add_to_playlist">Ongeza kwenye orodha ya kucheza</string>
-    <string name="yt_playlist_sign_in">Ingia katika akaunti ili utumie orodha zako za kucheza za YouTube</string>
     <string name="yt_playlist_added">Imeongezwa kwenye %1$s</string>
     <string name="yt_playlist_created">Orodha ya kucheza %1$s imeundwa</string>
     <string name="yt_playlist_privacy_public">Ya umma</string>

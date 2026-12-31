@@ -34,7 +34,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.toByteString
 import okio.FileSystem
@@ -56,11 +55,7 @@ import platform.AVFoundation.stringValue
 import platform.AVFoundation.tracksWithMediaType
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.Foundation.NSURL
-import platform.UIKit.UIDocumentPickerDelegateProtocol
-import platform.UIKit.UIDocumentPickerViewController
 import platform.UniformTypeIdentifiers.UTTypeAudio
-import platform.darwin.NSObject
-import kotlin.coroutines.resume
 
 /**
  * The on-device library: every audio file under [documents], the app's own folder, which holds the downloads
@@ -82,7 +77,7 @@ internal class IosLibrary(
      * canceled.
      */
     suspend fun importFiles(onProgress: (Int) -> Unit): ScanResult? {
-        val picked = pickAudioFiles()
+        val picked = pickDocuments(listOf(UTTypeAudio), several = true)
         if (picked.isEmpty()) return null
         withContext(Dispatchers.IO) {
             val music = documents / "Music"
@@ -92,7 +87,7 @@ internal class IosLibrary(
                 // The same file again is one song, not two.
                 val known = fileSystem.metadataOrNull(target)
                 if (known == null || known.size != fileSystem.metadata(source).size) {
-                    fileSystem.copy(source, freeName(music, source.name, taken = known != null))
+                    fileSystem.copy(source, freeName(music, source.name))
                 }
                 // The picker's own temporary copy.
                 fileSystem.delete(source, mustExist = false)
@@ -148,13 +143,6 @@ internal class IosLibrary(
         if (inside.isEmpty()) return null
         val candidate = documents.resolve(inside)
         return if (fileSystem.exists(candidate)) fileUri(candidate.toString()) else null
-    }
-
-    private fun freeName(folder: Path, name: String, taken: Boolean): Path {
-        if (!taken) return folder / name
-        val stem = name.substringBeforeLast('.')
-        val extension = name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
-        return generateSequence(2) { it + 1 }.map { folder / "$stem ($it)$extension" }.first { !fileSystem.exists(it) }
     }
 }
 
@@ -246,39 +234,4 @@ private fun embeddedCover(path: String): ByteArray? {
         .filterIsInstance<AVMetadataItem>()
         .firstOrNull { it.commonKey == AVMetadataCommonKeyArtwork }
         ?.dataValue?.toByteString()?.toByteArray()
-}
-
-/** Kept while the picker is up: UIKit holds its delegate weakly. */
-private var pickerDelegate: AudioPickerDelegate? = null
-
-private suspend fun pickAudioFiles(): List<Path> = withContext(Dispatchers.Main) {
-    suspendCancellableCoroutine { continuation ->
-        val host = topViewController()
-        if (host == null) {
-            continuation.resume(emptyList())
-            return@suspendCancellableCoroutine
-        }
-        val delegate = AudioPickerDelegate { urls ->
-            pickerDelegate = null
-            if (continuation.isActive) continuation.resume(urls.mapNotNull { it.path?.toPath() })
-        }
-        pickerDelegate = delegate
-        val picker = UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeAudio), asCopy = true)
-        picker.allowsMultipleSelection = true
-        picker.delegate = delegate
-        host.presentViewController(picker, animated = true, completion = null)
-        continuation.invokeOnCancellation {
-            pickerDelegate = null
-        }
-    }
-}
-
-private class AudioPickerDelegate(private val onDone: (List<NSURL>) -> Unit) : NSObject(), UIDocumentPickerDelegateProtocol {
-    override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) {
-        onDone(didPickDocumentsAtURLs.filterIsInstance<NSURL>())
-    }
-
-    override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) {
-        onDone(emptyList())
-    }
 }

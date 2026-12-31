@@ -112,7 +112,6 @@
     <string name="playlist_saved">נשמר בספרייה שלך</string>
     <string name="playlist_removed">הוסר מהספרייה שלך</string>
     <string name="menu_add_to_playlist">הוסף לרשימת השמעה</string>
-    <string name="yt_playlist_sign_in">היכנס לחשבון כדי להשתמש ברשימות ההשמעה שלך ב-YouTube</string>
     <string name="yt_playlist_added">נוסף אל %1$s</string>
     <string name="yt_playlist_created">נוצרה רשימת ההשמעה %1$s</string>
     <string name="yt_playlist_privacy_public">ציבורית</string>

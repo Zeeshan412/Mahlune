@@ -150,7 +150,6 @@
     <string name="playlist_saved">Збережено в бібліотеці</string>
     <string name="playlist_removed">Видалено з бібліотеки</string>
     <string name="menu_add_to_playlist">Додати в плейлист</string>
-    <string name="yt_playlist_sign_in">Увійдіть, щоб користуватися плейлистами YouTube</string>
     <string name="yt_playlist_added">Додано в «%1$s»</string>
     <string name="yt_playlist_created">Плейлист «%1$s» створено</string>
     <string name="yt_playlist_privacy_public">Загальнодоступний</string>

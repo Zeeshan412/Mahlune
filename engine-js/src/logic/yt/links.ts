@@ -137,7 +137,14 @@ async function resolveLink(url: string, log: JsLogger): Promise<WireLinkTarget> 
   if (first === undefined) return none;
   const list = link.query["list"];
   if ((first === "playlist" || first === "watch") && list !== undefined && list !== "") {
-    return { "kind": "playlist", "url": playlistUrl(showPlaylistId(list) ?? list) };
+    const page = playlistUrl(showPlaylistId(list) ?? list);
+    // An invite to add songs: the token rides the app link, for the page to offer joining.
+    const invite = link.query["jct"];
+    return {
+      "kind": "playlist",
+      "url":
+        invite !== undefined && invite !== "" ? page + "&jct=" + encodeURIComponent(invite) : page,
+    };
   }
   if (first === "results" || first === "search") {
     const query = (link.query["search_query"] ?? link.query["q"] ?? "").trim();

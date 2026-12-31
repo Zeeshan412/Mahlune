@@ -425,7 +425,22 @@ async function playlistBrowse(
     );
     return true;
   });
-  return collectPage(root, { shorts: true });
+  const page = collectPage(root, { shorts: true });
+  if (page["sections"].every((s) => s["items"].length === 0) && saysNoSuchPlaylist(root)) {
+    // To anyone but its owner a private playlist reads the same as one that was never there.
+    throw new JsEngineErrorImpl("browse " + String(fields["browseId"]) + " has no such playlist", "playlist_private");
+  }
+  return page;
+}
+
+/** YouTube answers a playlist the viewer may not see with HTTP 200 and an ERROR alert. */
+function saysNoSuchPlaylist(root: Record<string, unknown>): boolean {
+  let found = false;
+  walk(root["alerts"], (key, value) => {
+    if (key === "alertRenderer" && get(value, "type") === "ERROR") found = true;
+    return found;
+  });
+  return found;
 }
 
 // A channel detail: {"url","continuation"?}, url an engine-composed

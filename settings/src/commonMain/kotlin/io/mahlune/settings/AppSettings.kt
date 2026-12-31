@@ -114,6 +114,9 @@ object AppSettings {
     /** The Discover tab the app reopens on: a DiscoverTab key, blank = none yet. */
     val lastDiscoverTab = StringSetting("discover.lastTab", "")
 
+    /** Other people's playlists the user joined, a JSON object of id to title; blank = none. */
+    val joinedPlaylists = StringSetting("playlists.joined", "")
+
     /** Keys no build reads any more; the app deletes them at start. */
     val retiredKeys = listOf("app.lastSection", "app.lastDiscoverTab", "app.lastLibraryTab", "app.lastYtMusicTab")
 

@@ -112,7 +112,6 @@
     <string name="playlist_saved">Opgeslagen in je bibliotheek</string>
     <string name="playlist_removed">Verwijderd uit je bibliotheek</string>
     <string name="menu_add_to_playlist">Toevoegen aan afspeellijst</string>
-    <string name="yt_playlist_sign_in">Log in om je YouTube-afspeellijsten te gebruiken</string>
     <string name="yt_playlist_added">Toegevoegd aan %1$s</string>
     <string name="yt_playlist_created">Afspeellijst %1$s gemaakt</string>
     <string name="yt_playlist_privacy_public">Openbaar</string>

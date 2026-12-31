@@ -79,6 +79,50 @@ class YtCommandsTest {
     )
 
     @Test
+    fun a_playlist_is_shared_between_people() = runTest {
+        val editable = """{"header":{"musicEditablePlaylistDetailHeaderRenderer":{
+            "header":{"musicResponsiveHeaderRenderer":{"facepile":{"avatarStackViewModel":{"onTap":{"tag":"PAplaylist_collaborate"}}}}},
+            "editHeader":{"musicPlaylistEditHeaderRenderer":{"privacy":"UNLISTED"}}}}}"""
+        val (m, client) = manager { request ->
+            val body = when {
+                !request.url.toString().contains("edit_playlist") -> editable
+                sentBody!!.contains("INVITE_LINK") ->
+                    """{"status":"STATUS_SUCCEEDED","collaborationInviteLink":"https://music.youtube.com/playlist?list=PL1&jct=ab%2Bc_1"}"""
+                else -> """{"status":"STATUS_SUCCEEDED"}"""
+            }
+            jsonResponse(body).build(request)
+        }
+        try {
+            assertEquals(YtPlaylistAccess(owned = true, privacy = "UNLISTED", shared = true), m.playlistAccess("PL1"))
+            assertTrue(sentBody!!.contains("VLPL1"), sentBody)
+            assertEquals("ab+c_1", m.inviteToPlaylist("PL1"))
+            m.joinPlaylist("PL1", "ab+c_1")
+            assertTrue(sentBody!!.contains("ACTION_JOIN_COLLABORATION") && sentBody!!.contains(""""joinCollaborationToken":"ab+c_1""""), sentBody)
+            m.setPlaylistPrivacy("PL1", "UNLISTED")
+            assertTrue(sentBody!!.contains("ACTION_SET_PLAYLIST_PRIVACY") && sentBody!!.contains(""""playlistPrivacy":"UNLISTED""""), sentBody)
+            m.closePlaylist("PL1")
+            assertTrue(sentBody!!.contains("ACTION_SET_CLOSED_TO_CONTRIBUTIONS"), sentBody)
+            assertTrue(client.lastRequest!!.url.toString().contains("music.youtube.com"))
+        } finally {
+            m.close()
+        }
+    }
+
+    @Test
+    fun a_private_playlist_is_told_apart_from_an_empty_one() = runTest {
+        var answer = """{"alerts":[{"alertRenderer":{"type":"ERROR","text":{"simpleText":"The playlist does not exist."}}}]}"""
+        val (m, _) = manager { jsonResponse(answer).build(it) }
+        try {
+            val error = assertFailsWith<EngineError> { m.extractPlaylistDetail("/playlist?list=PLsecret") }
+            assertEquals(PLAYLIST_PRIVATE_CODE, error.code)
+            answer = "{}"
+            assertTrue(m.extractPlaylistDetail("/playlist?list=PLempty").sections.all { it.items.isEmpty() })
+        } finally {
+            m.close()
+        }
+    }
+
+    @Test
     fun cancelling_an_inflight_command_must_not_wedge_later_commands() = runTest {
         // Repro of the Android zombie state (2026-07-23): a command cancelled mid-flight (a pager
         // refresh / suggestion debounce cancelling its predecessor) must not leave the engine's

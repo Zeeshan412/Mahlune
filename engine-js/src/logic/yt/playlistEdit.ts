@@ -1,12 +1,16 @@
 // The viewer's own YouTube playlists (signed in): the add-to-playlist picker (yt/playlist/targets),
 // adding a video (yt/playlist/add), creating one from videos (yt/playlist/create), and saving an
-// owned playlist's sort order (setPlaylistOrder, yt/playlist's Sort menu).
+// owned playlist's sort order (setPlaylistOrder, yt/playlist's Sort menu). Sharing one playlist between
+// people is YouTube Music's own feature, so those commands speak to its client: who may do what
+// (yt/playlist/access), the invite (yt/playlist/invite), joining by one (yt/playlist/join), ending it
+// (yt/playlist/close) and who can open the playlist (yt/playlist/privacy).
 // Kotlin twin: yt/YtPlaylistEdit.kt.
 
 import { onAccept } from "../../transport";
 import { JsEngineErrorImpl, commandHandler } from "../../protocol/command";
 import { hostLogger } from "../../protocol/logger";
 import { innertubeJson } from "./innertube";
+import { musicJson } from "./ytmusic";
 import type { JsLogger } from "../../protocol/logger";
 import { REMOVE_TOKEN_PREFIX } from "./parse";
 import { asString, get, isObj, textOf, walk } from "./scan";
@@ -138,6 +142,133 @@ onAccept(
       throw new JsEngineErrorImpl("playlist/create answered without a playlistId", "E20107");
     }
     await writeJson(out, { "playlistId": playlistId });
+  }),
+);
+
+/** One edit of a playlist through YouTube Music. */
+async function editOnMusic(
+  playlistId: string,
+  action: Record<string, unknown>,
+  code: string,
+  log?: JsLogger,
+): Promise<Record<string, unknown>> {
+  const root = await musicJson(
+    "browse/edit_playlist",
+    { "playlistId": playlistId, "actions": [action] },
+    log,
+  );
+  requireSucceeded(root, "edit_playlist", code);
+  return root;
+}
+
+// {"playlistId"} -> {"owned","privacy"?,"shared"}: `privacy` (PUBLIC | UNLISTED | PRIVATE) is known only
+// for the viewer's own; `shared` when other people can add songs to it.
+onAccept(
+  "yt/playlist/access",
+  commandHandler(async (src, out) => {
+    const args = await src.readJsonObject();
+    const playlistId = requiredString(args, "playlistId", "yt/playlist/access");
+    const root = await musicJson(
+      "browse",
+      { "browseId": "VL" + playlistId },
+      hostLogger(args, "yt/playlist/access"),
+    );
+    const access: Record<string, unknown> = { "owned": false, "shared": false };
+    walk(root, (k, v) => {
+      // Rows below the header carry nothing of this, and there can be hundreds.
+      if (k === "musicPlaylistShelfRenderer") return true;
+      if (k === "musicEditablePlaylistDetailHeaderRenderer") access["owned"] = true;
+      if (k === "musicPlaylistEditHeaderRenderer") {
+        const privacy = asString(get(v, "privacy"));
+        if (privacy !== undefined) access["privacy"] = privacy;
+      }
+      // The faces in the header open the list of people when there are several.
+      if (k === "facepile") {
+        walk(v, (_, inner) => {
+          if (inner === "PAplaylist_collaborate") access["shared"] = true;
+        });
+      }
+      return;
+    });
+    await writeJson(out, access);
+  }),
+);
+
+// {"playlistId"} -> {"token"}: opens the playlist to other people and mints the invite they join by.
+// YouTube refuses it on a private playlist.
+onAccept(
+  "yt/playlist/invite",
+  commandHandler(async (src, out) => {
+    const args = await src.readJsonObject();
+    const root = await editOnMusic(
+      requiredString(args, "playlistId", "yt/playlist/invite"),
+      { "action": "ACTION_CREATE_COLLABORATION_INVITE_LINK" },
+      "E20174",
+      hostLogger(args, "yt/playlist/invite"),
+    );
+    const m = /[?&]jct=([^&#]+)/.exec(asString(root["collaborationInviteLink"]) ?? "");
+    if (m === null || m[1] === undefined) {
+      throw new JsEngineErrorImpl("invite answered without a link", "E20175");
+    }
+    await writeJson(out, { "token": decodeURIComponent(m[1]) });
+  }),
+);
+
+// {"playlistId","token"} -> {}. YouTube turns away a spent invite and someone already in with the same
+// refusal, so both get one code.
+onAccept(
+  "yt/playlist/join",
+  commandHandler(async (src, out) => {
+    const args = await src.readJsonObject();
+    const playlistId = requiredString(args, "playlistId", "yt/playlist/join");
+    const token = requiredString(args, "token", "yt/playlist/join");
+    try {
+      await editOnMusic(
+        playlistId,
+        { "action": "ACTION_JOIN_COLLABORATION", "joinCollaborationToken": token },
+        "invite_refused",
+        hostLogger(args, "yt/playlist/join"),
+      );
+    } catch (e) {
+      if (e instanceof JsEngineErrorImpl && (e.code === "sign_in" || e.code === "E20142")) {
+        throw new JsEngineErrorImpl(e.message, "invite_refused");
+      }
+      throw e;
+    }
+    await writeJson(out, {});
+  }),
+);
+
+// {"playlistId"} -> {}: ends every invite and takes everyone else off the playlist; their songs stay.
+onAccept(
+  "yt/playlist/close",
+  commandHandler(async (src, out) => {
+    const args = await src.readJsonObject();
+    await editOnMusic(
+      requiredString(args, "playlistId", "yt/playlist/close"),
+      { "action": "ACTION_SET_CLOSED_TO_CONTRIBUTIONS", "closedToContributions": true },
+      "E20176",
+      hostLogger(args, "yt/playlist/close"),
+    );
+    await writeJson(out, {});
+  }),
+);
+
+// {"playlistId","privacy"} -> {}. `privacy` is PUBLIC | UNLISTED | PRIVATE.
+onAccept(
+  "yt/playlist/privacy",
+  commandHandler(async (src, out) => {
+    const args = await src.readJsonObject();
+    await editOnMusic(
+      requiredString(args, "playlistId", "yt/playlist/privacy"),
+      {
+        "action": "ACTION_SET_PLAYLIST_PRIVACY",
+        "playlistPrivacy": requiredString(args, "privacy", "yt/playlist/privacy"),
+      },
+      "E20177",
+      hostLogger(args, "yt/playlist/privacy"),
+    );
+    await writeJson(out, {});
   }),
 );
 

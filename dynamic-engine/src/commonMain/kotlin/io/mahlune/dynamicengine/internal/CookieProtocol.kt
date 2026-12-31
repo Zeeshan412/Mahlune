@@ -53,7 +53,7 @@ import projectcommon.json.stringOrNull
  * jar itself threw — a persistent jar's I/O failure), a [CodedError] from the jar keeping its own
  * code. The bundle's `hostError` adopts the code as-is.
  */
-internal fun QuickJsRuntime.installCookies(cookieJar: CookieJar, parked: ParkedLoggers) {
+internal fun QuickJsRuntime.installCookies(cookieJar: CookieJar, parked: ParkedLoggers, onSignInCleared: () -> Unit = {}) {
     onAccept("cookie/get") { pipe ->
         serveCookie(pipe, parked, "cookie/get") { head, _ ->
             val url = head.requireHttpUrl("url")
@@ -76,9 +76,13 @@ internal fun QuickJsRuntime.installCookies(cookieJar: CookieJar, parked: ParkedL
             // Unparseable Set-Cookie values are dropped (OkHttp semantics), not an error.
             val cookies = raw.mapNotNull { parseCookie(url, it) }
             withContext(Dispatchers.IO) { cookieJar.saveFromResponse(url, cookies) }
+            if (cookies.any { it.name in SIGN_IN_COOKIES && it.value.isEmpty() }) onSignInCleared()
         }
     }
 }
+
+/** Cookies only a signed-in jar holds; one written empty is a sign-in ending (YouTube's doing, or the app's own sign-out). */
+private val SIGN_IN_COOKIES = setOf("LOGIN_INFO", "SAPISID", "__Secure-1PAPISID", "__Secure-3PAPISID")
 
 private suspend fun serveCookie(
     pipe: Pipe,

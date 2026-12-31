@@ -112,7 +112,6 @@
     <string name="playlist_saved">Kitabxananızda saxlandı</string>
     <string name="playlist_removed">Kitabxananızdan silindi</string>
     <string name="menu_add_to_playlist">Pleylistə əlavə et</string>
-    <string name="yt_playlist_sign_in">YouTube pleylistlərinizdən istifadə etmək üçün daxil olun</string>
     <string name="yt_playlist_added">%1$s pleylistinə əlavə olundu</string>
     <string name="yt_playlist_created">%1$s pleylisti yaradıldı</string>
     <string name="yt_playlist_privacy_public">Hamıya açıq</string>

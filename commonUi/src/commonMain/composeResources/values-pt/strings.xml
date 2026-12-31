@@ -112,7 +112,6 @@
     <string name="playlist_saved">Salva na sua biblioteca</string>
     <string name="playlist_removed">Removida da sua biblioteca</string>
     <string name="menu_add_to_playlist">Adicionar à playlist</string>
-    <string name="yt_playlist_sign_in">Faça login para usar suas playlists do YouTube</string>
     <string name="yt_playlist_added">Adicionado a %1$s</string>
     <string name="yt_playlist_created">Playlist %1$s criada</string>
     <string name="yt_playlist_privacy_public">Pública</string>

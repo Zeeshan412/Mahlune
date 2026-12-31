@@ -112,7 +112,6 @@
     <string name="playlist_saved">In deiner Mediathek gespeichert</string>
     <string name="playlist_removed">Aus deiner Mediathek entfernt</string>
     <string name="menu_add_to_playlist">Zu Playlist hinzufügen</string>
-    <string name="yt_playlist_sign_in">Melde dich an, um deine YouTube-Playlists zu nutzen</string>
     <string name="yt_playlist_added">Zu %1$s hinzugefügt</string>
     <string name="yt_playlist_created">Playlist %1$s erstellt</string>
     <string name="yt_playlist_privacy_public">Öffentlich</string>

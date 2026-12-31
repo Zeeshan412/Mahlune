@@ -112,7 +112,6 @@
     <string name="playlist_saved">Kitaplığınıza kaydedildi</string>
     <string name="playlist_removed">Kitaplığınızdan kaldırıldı</string>
     <string name="menu_add_to_playlist">Oynatma listesine ekle</string>
-    <string name="yt_playlist_sign_in">YouTube oynatma listelerinizi kullanmak için giriş yapın</string>
     <string name="yt_playlist_added">%1$s listesine eklendi</string>
     <string name="yt_playlist_created">%1$s oynatma listesi oluşturuldu</string>
     <string name="yt_playlist_privacy_public">Herkese açık</string>

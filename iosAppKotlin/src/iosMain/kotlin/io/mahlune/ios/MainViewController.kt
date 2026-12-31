@@ -441,6 +441,9 @@ private suspend fun buildIosGraph(container: UIView): AppGraph {
         confirmDeviceOwner = { title, subtitle -> iosConfirmDeviceOwner(title, subtitle) },
         deviceName = { UIDevice.currentDevice.name },
         shareText = ::iosShareText,
+        fileRenaming = IosFileRenaming(library::currentUri),
+        createDocument = { name, _ -> iosCreateDocument(name) },
+        openDocument = { _ -> iosOpenDocument() },
         shareLog = {
             val file = NSTemporaryDirectory().toPath().resolve("mahlune-log.txt.gz")
             logStore.exportGzip(FileSystem.SYSTEM, file)

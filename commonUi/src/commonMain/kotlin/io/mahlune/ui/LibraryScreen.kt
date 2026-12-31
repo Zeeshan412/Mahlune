@@ -2156,7 +2156,7 @@ private fun SelectionPlayMenu(selection: MultiSelection<Long>, selected: List<Me
 /** The local song overflow menu (the legacy app's song menu): play, queue, playlist, go to artist /
  *  album, reveal in its folder and remove from disk — each shown only where its host provides it. */
 @Composable
-private fun songActions(song: MediaStoreItem, coordinator: PlaybackCoordinator, onSelect: (() -> Unit)?): ItemActions {
+internal fun songActions(song: MediaStoreItem, coordinator: PlaybackCoordinator, onSelect: (() -> Unit)?): ItemActions {
     val play = stringResource(Res.string.menu_play)
     val next = stringResource(Res.string.queue_next)
     val last = stringResource(Res.string.queue_last)

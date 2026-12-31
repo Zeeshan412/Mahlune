@@ -14,12 +14,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import io.mahlune.dynamicengine.yt.YtFeedItem
+import io.mahlune.dynamicengine.yt.YtPlaylistTarget
+import io.mahlune.dynamicengine.yt.playlistAccess
 import io.mahlune.mediastore.model.MediaStoreItem
 import io.mahlune.ui.resources.Res
 import io.mahlune.ui.resources.link_copied
 import io.mahlune.ui.strings.getString
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Which grouped Library tab a "Go to artist/album" opens. */
 internal enum class LibraryGroupKind { Artist, Album }
@@ -56,6 +60,8 @@ internal fun youtubeShareLink(kind: String, id: String): String? {
     }?.let { SHARE_PAGE + it }
 }
 
+private const val SHARE_CHECK_MS = 4_000L
+
 /** A link [youtubeShareLink] made, as the YouTube address it stands for; any other [url] as it is. */
 internal fun fromShareLink(url: String): String {
     if (!url.startsWith(SHARE_PAGE, ignoreCase = true)) return url
@@ -83,6 +89,7 @@ internal class SongActions(
     private val goToGroup: (LibraryGroupKind, MediaStoreItem) -> Unit,
 ) {
     private var addingToPlaylist by mutableStateOf<MediaStoreItem?>(null)
+    private var sharePrompt by mutableStateOf<PlaylistSharePrompt?>(null)
     private var confirmingDelete by mutableStateOf<Pair<MediaStoreItem, (suspend () -> Unit)?>?>(null)
 
     val canDelete: Boolean get() = graph.deleteFromDisk != null && graph.mediaStore != null
@@ -103,8 +110,34 @@ internal class SongActions(
         if (canDelete) confirmingDelete = song to afterDelete
     }
 
+    /** Shares a video, playlist or channel. The viewer's own private playlist asks first: its link opens for nobody else. */
     fun shareYoutube(kind: String, id: String) {
         val link = youtubeShareLink(kind, id) ?: return
+        val playlistId = id.removePrefix("VL")
+        if (kind != YtFeedItem.KIND_PLAYLIST || !canBeShared(playlistId) || !graph.account.signedIn.value) return send(link)
+        scope.launch {
+            val access = try {
+                // A slow answer must not hold up the share sheet.
+                withTimeoutOrNull(SHARE_CHECK_MS) { graph.engines.playlistAccess(playlistId, graph.logger) }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Throwable) {
+                null
+            }
+            if (access?.owned == true && access.privacy == YtPlaylistTarget.PRIVATE) {
+                sharePrompt = PlaylistSharePrompt.Private(playlistId)
+            } else {
+                send(link)
+            }
+        }
+    }
+
+    /** Invites other people to add songs to the viewer's own playlist. */
+    fun collaborate(playlistId: String) {
+        sharePrompt = PlaylistSharePrompt.Collaborate(playlistId)
+    }
+
+    private fun send(link: String) {
         val share = graph.shareText
         if (share != null) {
             share(link)
@@ -132,6 +165,9 @@ internal class SongActions(
 
     @Composable
     fun Dialogs() {
+        sharePrompt?.let { prompt ->
+            PlaylistShareDialog(graph, prompt, onSend = ::send, onDismiss = { sharePrompt = null })
+        }
         val store = graph.mediaStore ?: return
         addingToPlaylist?.let { song ->
             AddToPlaylistDialog(store, listOf(song), onDismiss = { addingToPlaylist = null })

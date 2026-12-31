@@ -112,7 +112,6 @@
     <string name="playlist_saved">Disimpan ke pustaka anda</string>
     <string name="playlist_removed">Dialih keluar daripada pustaka anda</string>
     <string name="menu_add_to_playlist">Tambah ke senarai main</string>
-    <string name="yt_playlist_sign_in">Log masuk untuk menggunakan senarai main YouTube anda</string>
     <string name="yt_playlist_added">Ditambahkan ke %1$s</string>
     <string name="yt_playlist_created">Senarai main %1$s dibuat</string>
     <string name="yt_playlist_privacy_public">Awam</string>

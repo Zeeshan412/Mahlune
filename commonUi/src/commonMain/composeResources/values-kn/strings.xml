@@ -112,7 +112,6 @@
     <string name="playlist_saved">ನಿಮ್ಮ ಲೈಬ್ರರಿಗೆ ಉಳಿಸಲಾಗಿದೆ</string>
     <string name="playlist_removed">ನಿಮ್ಮ ಲೈಬ್ರರಿಯಿಂದ ತೆಗೆದುಹಾಕಲಾಗಿದೆ</string>
     <string name="menu_add_to_playlist">ಪ್ಲೇಲಿಸ್ಟ್‌ಗೆ ಸೇರಿಸಿ</string>
-    <string name="yt_playlist_sign_in">ನಿಮ್ಮ YouTube ಪ್ಲೇಲಿಸ್ಟ್‌ಗಳನ್ನು ಬಳಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ</string>
     <string name="yt_playlist_added">%1$s ಗೆ ಸೇರಿಸಲಾಗಿದೆ</string>
     <string name="yt_playlist_created">%1$s ಪ್ಲೇಲಿಸ್ಟ್ ರಚಿಸಲಾಗಿದೆ</string>
     <string name="yt_playlist_privacy_public">ಸಾರ್ವಜನಿಕ</string>

@@ -112,7 +112,6 @@
     <string name="playlist_saved">আপনার লাইব্রেরিতে সেভ হয়েছে</string>
     <string name="playlist_removed">আপনার লাইব্রেরি থেকে সরানো হয়েছে</string>
     <string name="menu_add_to_playlist">প্লেলিস্টে যোগ করুন</string>
-    <string name="yt_playlist_sign_in">আপনার YouTube প্লেলিস্ট ব্যবহার করতে সাইন ইন করুন</string>
     <string name="yt_playlist_added">%1$s-এ যোগ করা হয়েছে</string>
     <string name="yt_playlist_created">%1$s প্লেলিস্ট তৈরি হয়েছে</string>
     <string name="yt_playlist_privacy_public">সর্বজনীন</string>

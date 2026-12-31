@@ -112,7 +112,6 @@
     <string name="playlist_saved">در کتابخانه شما ذخیره شد</string>
     <string name="playlist_removed">از کتابخانه شما حذف شد</string>
     <string name="menu_add_to_playlist">افزودن به لیست پخش</string>
-    <string name="yt_playlist_sign_in">برای استفاده از لیست‌های پخش YouTube وارد شوید</string>
     <string name="yt_playlist_added">به %1$s افزوده شد</string>
     <string name="yt_playlist_created">لیست پخش %1$s ساخته شد</string>
     <string name="yt_playlist_privacy_public">عمومی</string>

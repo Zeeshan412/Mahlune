@@ -79,7 +79,9 @@ import kmpcommon.log.debug
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -166,6 +168,13 @@ internal class AccountController(
 
     private val log = graph.logger?.fork("login")
 
+    /** The user's own sign-out is running: the cookies it empties are no surprise. */
+    private var leaving = false
+    private val _endedByYouTube = Channel<Unit>(Channel.CONFLATED)
+
+    /** YouTube ended the sign-in by itself: for the app to say so, once. */
+    val endedByYouTube: Flow<Unit> = _endedByYouTube.receiveAsFlow()
+
     init {
         // The auth cookies persist in the platform jar across launches, so probe on start: an already
         // signed-in user comes back signed in without touching the login screen.
@@ -191,7 +200,30 @@ internal class AccountController(
                 }
             }
             _profileReady.value = true
+            // YouTube can end a sign-in at any time; the engine then empties the cookies. Without this the app
+            // went on showing the account while every playlist, like and subscription failed.
+            graph.engines.signInCleared.collect { cleared -> if (cleared > 0) noticeEndedSignIn() }
         }
+    }
+
+    /** Signs the app out when the cookies are gone and it wasn't the user who asked. */
+    private suspend fun noticeEndedSignIn() {
+        if (leaving || !_signedIn.value) return
+        val still = runSuspendCatching { graph.engines.ytLoginStatus() }
+            .onFailure { log?.log(Logger.Level.WARN, "login-status recheck failed", it) }
+            .getOrDefault(true)
+        if (still || leaving || !_signedIn.value) return
+        log?.log(Logger.Level.WARN, "YouTube ended the sign-in")
+        showSignedOut()
+        _endedByYouTube.trySend(Unit)
+    }
+
+    private fun showSignedOut() {
+        _signedIn.value = false
+        _account.value = null
+        loginEpoch.value += 1
+        graph.player.refreshOnNext()
+        graph.requestRefresh()
     }
 
     /** After the login screen's cookie gate passed: pull the account card, reload every feed, and
@@ -234,6 +266,7 @@ internal class AccountController(
 
     fun signOut() {
         log?.log(Logger.Level.INFO, "DBG signOut clicked scopeActive=${scope.coroutineContext[kotlinx.coroutines.Job]?.isActive}")
+        leaving = true
         scope.launch {
             log?.log(Logger.Level.INFO, "DBG signOut launched")
             // The UI flips to signed-out either way (the user asked to leave), but a failed engine
@@ -245,11 +278,8 @@ internal class AccountController(
             runSuspendCatching { graph.engines.ytRefreshSession() }
                 .onFailure { log?.log(Logger.Level.WARN, "post-logout session refresh failed", it) }
             log?.log(Logger.Level.INFO, "DBG refresh returned")
-            _signedIn.value = false
-            _account.value = null
-            loginEpoch.value += 1
-            graph.player.refreshOnNext()
-            graph.requestRefresh()
+            showSignedOut()
+            leaving = false
         }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,6 +58,7 @@ import io.mahlune.dynamicengine.yt.YtThumb
 import io.mahlune.dynamicengine.yt.extractChannelDetail
 import io.mahlune.dynamicengine.yt.extractPlaylistDetail
 import io.mahlune.dynamicengine.yt.removeFromPlaylist
+import io.mahlune.dynamicengine.yt.joinPlaylist
 import io.mahlune.dynamicengine.yt.savePlaylist
 import io.mahlune.dynamicengine.yt.subscribeChannel
 import io.mahlune.ui.resources.Res
@@ -66,6 +68,8 @@ import io.mahlune.ui.resources.cd_save_playlist
 import io.mahlune.ui.resources.cd_share
 import io.mahlune.ui.resources.cd_shuffle
 import io.mahlune.ui.resources.channel_sign_in_to_subscribe
+import io.mahlune.ui.resources.collab_joined
+import io.mahlune.ui.resources.collab_title
 import io.mahlune.ui.resources.detail_playlist
 import io.mahlune.ui.resources.local_playlist_create
 import io.mahlune.ui.resources.playlist_removed
@@ -133,6 +137,40 @@ class PlaylistSession(
             } catch (error: Throwable) {
                 log?.log(Logger.Level.WARN, "remove from playlist failed", error)
                 Result.failure(error)
+            }
+        }
+    }
+
+    val playlistId: String? = playlistIdOf(url)
+
+    /** The invite this page was opened with; null without one, or once it is used. */
+    var invite by mutableStateOf(inviteTokenOf(url))
+        private set
+    var joining by mutableStateOf(false)
+        private set
+
+    /** A finished join: the playlist's title, or the failure; shown once and cleared. */
+    var joinResult by mutableStateOf<Result<String>?>(null)
+
+    fun join(title: String) {
+        val id = playlistId ?: return
+        val token = invite ?: return
+        if (joining) return
+        joining = true
+        scope.launch {
+            try {
+                graph.engines.joinPlaylist(id, token, log)
+                JoinedPlaylists.add(graph.settings, id, title)
+                invite = null
+                joinResult = Result.success(title)
+                feed.pager.reload()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                log?.log(Logger.Level.WARN, "join playlist failed", error)
+                joinResult = Result.failure(error)
+            } finally {
+                joining = false
             }
         }
     }
@@ -205,6 +243,22 @@ fun PlaylistDetailScreen(
         }
     }
 
+    s.joinResult?.let { result ->
+        val snackbar = LocalSnackbar.current
+        val message = result.fold(
+            onSuccess = { stringResource(Res.string.collab_joined, it) },
+            onFailure = { errorMessage(it.errorCode() ?: "E60069") },
+        )
+        LaunchedEffect(result, message) {
+            snackbar(message)
+            s.joinResult = null
+        }
+    }
+
+    val signIn = LocalSignInResolver.current
+    val songActions = LocalSongActions.current
+    // YouTube offers saving on every playlist but the viewer's own.
+    val ownId = s.playlistId?.takeIf { signIn?.signedIn == true && ready != null && ready.pageHeader?.savePlaylistId == null && canBeShared(it) }
     val store = coordinator.graph.mediaStore
     var creatingLocal by remember { mutableStateOf<String?>(null) }
     if (store != null) {
@@ -227,6 +281,11 @@ fun PlaylistDetailScreen(
                 },
                 topContent = {
                     val title = ready?.pageHeader?.title ?: item.title
+                    if (s.invite != null && ready != null && ownId == null) {
+                        JoinPlaylistCard(s.joining) {
+                            if (signIn != null && !signIn.signedIn) signIn.signIn { s.join(title) } else s.join(title)
+                        }
+                    }
                     PlaylistHeader(
                         title = title,
                         meta = ready?.pageHeader?.subtitleLine1 ?: item.subtitleLine1,
@@ -257,7 +316,8 @@ fun PlaylistDetailScreen(
                         save = ready?.pageHeader?.savePlaylistId?.let { playlistId ->
                             { SavePlaylistToggle(s.saved, s.saving) { s.toggleSaved(playlistId) } }
                         },
-                        onShare = sharePlaylist(item, ready?.pageHeader),
+                        onShare = sharePlaylist(item, ready?.pageHeader, s.playlistId),
+                        onInvite = if (ownId != null && songActions != null) ({ songActions.collaborate(ownId) }) else null,
                         onCreateStation = stationCreator?.takeIf { videos.isNotEmpty() }?.let { creator ->
                             {
                                 creator.fromYouTube(title, videos, ready?.continuation) { next ->
@@ -276,9 +336,9 @@ fun PlaylistDetailScreen(
 /** The playlist page's Share: its id from the page header, else from the row it was opened from (a
  *  deeplink-seeded page carries the link, not an id, until the header answers). */
 @Composable
-internal fun sharePlaylist(item: YtFeedItem, header: YtPageHeader?): (() -> Unit)? {
+internal fun sharePlaylist(item: YtFeedItem, header: YtPageHeader?, linkId: String? = null): (() -> Unit)? {
     val share = LocalShareYoutube.current ?: return null
-    val playlistId = header?.savePlaylistId ?: item.id.takeIf { item.kind == YtFeedItem.KIND_PLAYLIST && it != item.url } ?: return null
+    val playlistId = header?.savePlaylistId ?: item.id.takeIf { item.kind == YtFeedItem.KIND_PLAYLIST && it != item.url } ?: linkId ?: return null
     if (youtubeShareLink(YtFeedItem.KIND_PLAYLIST, playlistId) == null) return null
     return { share(YtFeedItem.KIND_PLAYLIST, playlistId) }
 }
@@ -297,6 +357,8 @@ internal fun PlaylistHeader(
     save: (@Composable () -> Unit)? = null,
     onShare: (() -> Unit)? = null,
     onCreateStation: (() -> Unit)? = null,
+    /** Invites people to add songs; only on the viewer's own playlist. */
+    onInvite: (() -> Unit)? = null,
     /** The cover a phone heads the page with. */
     thumbs: List<YtThumb> = emptyList(),
     onPlay: (() -> Unit)? = null,
@@ -306,6 +368,7 @@ internal fun PlaylistHeader(
             save?.invoke()
             ActionIcon(Icons.Outlined.FileDownload, stringResource(Res.string.cd_download), enabled = onDownload != null, onClick = { onDownload?.invoke() })
             ActionIcon(Icons.Outlined.Share, stringResource(Res.string.cd_share), enabled = onShare != null, onClick = { onShare?.invoke() })
+            if (onInvite != null) ActionIcon(Icons.Outlined.PersonAdd, stringResource(Res.string.collab_title), onClick = onInvite)
             if (onCreateLocal != null) ActionIcon(Icons.Outlined.LibraryAdd, stringResource(Res.string.local_playlist_create), onClick = onCreateLocal)
             if (onCreateStation != null) ActionIcon(Icons.Outlined.Sensors, stringResource(Res.string.ymix_create_station), onClick = onCreateStation)
         }
@@ -332,6 +395,7 @@ internal fun PlaylistHeader(
         ) {
             save?.invoke()
             ActionIcon(Icons.Outlined.Share, stringResource(Res.string.cd_share), enabled = onShare != null, onClick = { onShare?.invoke() })
+            if (onInvite != null) ActionIcon(Icons.Outlined.PersonAdd, stringResource(Res.string.collab_title), onClick = onInvite)
             ActionIcon(Icons.Outlined.FileDownload, stringResource(Res.string.cd_download), enabled = onDownload != null, onClick = { onDownload?.invoke() })
             if (onCreateLocal != null) ActionIcon(Icons.Outlined.LibraryAdd, stringResource(Res.string.local_playlist_create), onClick = onCreateLocal)
             if (onCreateStation != null) ActionIcon(Icons.Outlined.Sensors, stringResource(Res.string.ymix_create_station), onClick = onCreateStation)

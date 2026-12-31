@@ -112,7 +112,6 @@
     <string name="playlist_saved">Պահվեց ձեր գրադարանում</string>
     <string name="playlist_removed">Հեռացվեց ձեր գրադարանից</string>
     <string name="menu_add_to_playlist">Ավելացնել երգացանկում</string>
-    <string name="yt_playlist_sign_in">Մուտք գործեք՝ ձեր YouTube երգացանկերն օգտագործելու համար</string>
     <string name="yt_playlist_added">Ավելացվեց %1$s-ում</string>
     <string name="yt_playlist_created">Ստեղծվեց %1$s երգացանկը</string>
     <string name="yt_playlist_privacy_public">Հրապարակային</string>

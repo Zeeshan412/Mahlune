@@ -88,6 +88,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.mahlune.download.StillProcessingException
 import io.mahlune.dynamicengine.yt.YtChip
 import io.mahlune.dynamicengine.yt.YtCustomFeedForm
+import io.mahlune.dynamicengine.yt.INVITE_REFUSED_CODE
+import io.mahlune.dynamicengine.yt.PLAYLIST_PRIVATE_CODE
 import io.mahlune.dynamicengine.yt.YtFeedItem
 import io.mahlune.dynamicengine.yt.YtSection
 import io.mahlune.dynamicengine.yt.YtSectionHeader
@@ -113,6 +115,9 @@ import io.mahlune.ui.resources.error_live_still_processing
 import io.mahlune.ui.resources.error_network
 import io.mahlune.ui.resources.error_playlist_backup_invalid
 import io.mahlune.ui.resources.error_playlist_backup_newer
+import io.mahlune.ui.resources.error_invite_refused
+import io.mahlune.ui.resources.error_playlist_private
+import io.mahlune.ui.resources.error_sign_in_again
 import io.mahlune.ui.resources.error_supervised_account
 import io.mahlune.ui.resources.feed_empty
 import io.mahlune.ui.resources.media_engine_unavailable
@@ -760,6 +765,9 @@ internal fun errorText(code: String): UiText = when (code) {
     PLAYBACK_UNAVAILABLE_CODE -> UiText.Resource(Res.string.media_engine_unavailable)
     StillProcessingException.CODE -> UiText.Resource(Res.string.error_live_still_processing)
     CAPTCHA_CODE -> UiText.Resource(Res.string.error_captcha)
+    SIGN_IN_CODE -> UiText.Resource(Res.string.error_sign_in_again)
+    PLAYLIST_PRIVATE_CODE -> UiText.Resource(Res.string.error_playlist_private)
+    INVITE_REFUSED_CODE -> UiText.Resource(Res.string.error_invite_refused)
     SUPERVISED_ACCOUNT_CODE -> UiText.Resource(Res.string.error_supervised_account)
     PLAYLIST_BACKUP_INVALID_CODE -> UiText.Resource(Res.string.error_playlist_backup_invalid)
     PLAYLIST_BACKUP_NEWER_CODE -> UiText.Resource(Res.string.error_playlist_backup_newer)
@@ -768,6 +776,9 @@ internal fun errorText(code: String): UiText = when (code) {
 
 /** YouTube's bot challenge — the engine's category for a google.com/sorry / reCAPTCHA answer. */
 internal const val CAPTCHA_CODE = "captcha"
+
+/** YouTube says nobody is signed in: the engine's category for a 401. */
+internal const val SIGN_IN_CODE = "sign_in"
 
 /** The signed-in account is a supervised (Family Link) one, which YouTube's site turns away. */
 internal const val SUPERVISED_ACCOUNT_CODE = "supervised_account"
@@ -1310,7 +1321,7 @@ internal val LocalRemoveFromWatchHistory = compositionLocalOf<((YtFeedItem) -> U
 internal val LocalRemoveFromTopTracks = compositionLocalOf<((YtFeedItem) -> Unit)?> { null }
 
 @Composable
-private fun itemActions(item: YtFeedItem, coordinator: PlaybackCoordinator): ItemActions {
+internal fun itemActions(item: YtFeedItem, coordinator: PlaybackCoordinator): ItemActions {
     val downloadLauncher = LocalDownloadLauncher.current
     val quickPreset = downloadLauncher?.quickPreset?.collectAsStateWithLifecycle()?.value
     val removeFromTopTracks = LocalRemoveFromTopTracks.current

@@ -17,4 +17,12 @@ class ShareLinkTest {
 
     @Test
     fun otherLinksStayAsTheyAre() = assertEquals("https://youtu.be/dQw4w9WgXcQ", fromShareLink("https://youtu.be/dQw4w9WgXcQ"))
+
+    @Test
+    fun anInviteSurvivesTheShareLink() {
+        val opened = fromShareLink(inviteLink("PL123", "a+b/c=")!!)
+        val link = "/playlist?" + opened.substringAfter('?')
+        assertEquals("PL123", playlistIdOf(link))
+        assertEquals("a+b/c=", inviteTokenOf(link))
+    }
 }

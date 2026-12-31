@@ -37,6 +37,9 @@ class PlayHistoryStore(
     /** "Play again" saved queues — same database file. */
     val playAgain = PlayAgainStore(driver)
 
+    /** The History tab: what was played, by day. Same database file. */
+    val playLog = PlayLogStore(driver)
+
     private var historyCleaned = false
     private var metadataSaves = 0
 

@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import io.mahlune.ui.resources.lyrics_title
 import io.mahlune.ui.resources.cd_airplay
+import io.mahlune.ui.resources.cd_speakers
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -110,6 +111,7 @@ import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -1186,7 +1188,15 @@ private fun StageControls(graph: AppGraph, coordinator: PlaybackCoordinator, pag
                 }
             }
             EqualizerAction(coordinator, tint, iconSize = 24.dp, hitSize = 44.dp)
-            rememberRoutePicker()?.let { ActionIcon(StageIcons.AirPlay, stringResource(Res.string.cd_airplay), hitSize = 44.dp, tint = tint, onClick = it) }
+            rememberRoutePicker()?.let { picker ->
+                ActionIcon(
+                    if (picker.airPlay) StageIcons.AirPlay else Icons.Rounded.Speaker,
+                    stringResource(if (picker.airPlay) Res.string.cd_airplay else Res.string.cd_speakers),
+                    hitSize = 44.dp,
+                    tint = tint,
+                    onClick = picker.open,
+                )
+            }
             PlayerSleepTimerButton(coordinator, tint, hitSize = 44.dp)
             SponsorBlockToggle(coordinator, rememberSponsorBlockState(coordinator), offTint = DesignColors.InkSoft, hitSize = 44.dp)
             StagePageButton(Icons.AutoMirrored.Rounded.FormatListBulleted, stringResource(Res.string.up_next), page == StagePage.Queue) {
@@ -2544,6 +2554,23 @@ private fun MoreMenuDivider() {
     HorizontalDivider(Modifier.padding(vertical = DesignSpacing.Space4), color = DesignColors.StackNear)
 }
 
+/** Add the song playing to a playlist: a song of the Library to the app's own, any other to the YouTube account's. */
+@Composable
+private fun currentAddToPlaylist(coordinator: PlaybackCoordinator, current: PlayableItem?): (() -> Unit)? {
+    val ytPlaylists = LocalYtPlaylistActions.current
+    val addSong = LocalAddToPlaylist.current
+    val song by produceState<MediaStoreItem?>(null, current) {
+        value = (current as? PlayableItem.LocalMedia)?.mediaId?.let { coordinator.graph.mediaStore?.findItem(it) }
+    }
+    val local = song
+    val videoId = current?.videoId
+    return when {
+        local != null && addSong != null -> ({ addSong(local) })
+        videoId != null && ytPlaylists != null -> ({ ytPlaylists.addToPlaylist(videoId) })
+        else -> null
+    }
+}
+
 /** The ⋮ menu, grouped: this video + queue · sound · player. Captions live on the video CC control;
  *  audio-only is a quality-chip option, not a toggle here. */
 @Composable
@@ -2562,6 +2589,7 @@ private fun PlayerMoreMenu(coordinator: PlaybackCoordinator, icon: ImageVector =
     val shareYoutube = LocalShareYoutube.current
     val snackbar = LocalSnackbar.current
     val noVideos = stringResource(Res.string.yt_playlist_queue_empty)
+    val addToPlaylist = currentAddToPlaylist(coordinator, current)
     val stationCreator = LocalStationCreator.current
     val scope = rememberCoroutineScope()
     var tracksOpen by remember { mutableStateOf(false) }
@@ -2576,11 +2604,11 @@ private fun PlayerMoreMenu(coordinator: PlaybackCoordinator, icon: ImageVector =
                     detailsOpen = true
                     open = false
                 }
-                if (ytPlaylists != null) {
-                    MoreMenuItem(Icons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.menu_add_to_playlist)) {
-                        ytPlaylists.addToPlaylist(video.videoId)
-                        open = false
-                    }
+            }
+            addToPlaylist?.let { add ->
+                MoreMenuItem(Icons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.menu_add_to_playlist)) {
+                    add()
+                    open = false
                 }
             }
             val shareId = shareVideoId

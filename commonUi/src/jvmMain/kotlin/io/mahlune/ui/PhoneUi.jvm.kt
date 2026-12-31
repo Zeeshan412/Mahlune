@@ -6,4 +6,4 @@ import androidx.compose.runtime.Composable
 internal actual fun rememberSystemVolume(): SystemVolume? = null
 
 @Composable
-internal actual fun rememberRoutePicker(): (() -> Unit)? = null
+internal actual fun rememberRoutePicker(): RoutePicker? = null

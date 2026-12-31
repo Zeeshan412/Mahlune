@@ -112,7 +112,6 @@
     <string name="playlist_saved">ඔබගේ පුස්තකාලයට සුරකින ලදී</string>
     <string name="playlist_removed">ඔබගේ පුස්තකාලයෙන් ඉවත් කරන ලදී</string>
     <string name="menu_add_to_playlist">ධාවන ලැයිස්තුවට එක් කරන්න</string>
-    <string name="yt_playlist_sign_in">ඔබගේ YouTube ධාවන ලැයිස්තු භාවිත කිරීමට පුරන්න</string>
     <string name="yt_playlist_added">%1$s වෙත එක් කරන ලදී</string>
     <string name="yt_playlist_created">%1$s ධාවන ලැයිස්තුව සාදන ලදී</string>
     <string name="yt_playlist_privacy_public">පොදු</string>

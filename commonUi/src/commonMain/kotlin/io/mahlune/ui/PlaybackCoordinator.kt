@@ -24,7 +24,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
@@ -106,6 +108,28 @@ class PlaybackCoordinator(
             scope.launch {
                 local.status.map { it.error?.code == PlayerError.FOLDER_ACCESS_LOST }.distinctUntilChanged().collect { lost ->
                     if (lost) pruneUngrantedFolders()
+                }
+            }
+        }
+        // The History tab: a song counts as played once it has sounded for a few seconds, not when skipped past.
+        if (playHistory != null) {
+            scope.launch {
+                combine(local.status, local.queue) { status, queue ->
+                    val prepared = status.state as? PlaybackState.Prepared
+                    queue.currentItem?.takeIf { prepared != null && prepared.playWhenReady && !prepared.buffering && !prepared.ended }
+                }.distinctUntilChanged().collectLatest { item ->
+                    if (item == null) return@collectLatest
+                    delay(PLAYED_AFTER_MS)
+                    if (graph.guest && item is PlayableItem.YtMedia) return@collectLatest
+                    // Opened from another app: its file can't be opened again later.
+                    if (item is PlayableItem.LocalMedia && item.uri in graph.temporaryUris.value) return@collectLatest
+                    try {
+                        playHistory.playLog.add(item)
+                    } catch (c: kotlinx.coroutines.CancellationException) {
+                        throw c
+                    } catch (e: Exception) {
+                        log?.log(Logger.Level.WARN, "play log write failed", e)
+                    }
                 }
             }
         }
@@ -231,6 +255,14 @@ class PlaybackCoordinator(
         startOnce(queueRequest(QueueOrigin.Library, items, index, null, shuffle)) {
             shuffle?.let(player::setShuffle)
             player.setQueue(items, playIndex = index, origin = QueueOrigin.Library)
+        }
+    }
+
+    /** Play [items], downloaded and streamed alike, as the queue from [index]. */
+    fun playItems(items: List<PlayableItem>, index: Int) {
+        if (index !in items.indices) return
+        startOnce(queueRequest(QueueOrigin.Playlist, items, index, "items")) {
+            player.setQueue(items, playIndex = index, origin = QueueOrigin.Playlist)
         }
     }
 
@@ -369,6 +401,8 @@ class PlaybackCoordinator(
         }
     }
 }
+
+private const val PLAYED_AFTER_MS = 5_000L
 
 /** What a play tap asked for, compared by value to spot a repeat tap ([PlaybackCoordinator.startOnce]). */
 private data class QueueRequest(

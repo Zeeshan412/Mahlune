@@ -2,6 +2,7 @@ package io.mahlune.dynamicengine.yt
 
 import io.mahlune.dynamicengine.CannedResponse
 import io.mahlune.dynamicengine.DynamicEngineManager
+import io.mahlune.dynamicengine.EngineError
 import io.mahlune.dynamicengine.FakeHttpClient
 import io.mahlune.dynamicengine.embeddedEngineJsSource
 import kmphttp.CookieJar
@@ -14,6 +15,7 @@ import kmphttp.toHttpUrlOrNull
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -79,6 +81,33 @@ class YtLoginCommandsTest {
 
     private fun jsonResponse(body: String) =
         CannedResponse.ofText(body, headers = listOf("Content-Type" to "application/json"))
+
+    @Test
+    fun aSignInEndedByYouTubeIsReported() = runTest {
+        val m = manager(signedInJar()) { request ->
+            CannedResponse.ofText(
+                "{}",
+                headers = listOf(
+                    "Content-Type" to "application/json",
+                    "Set-Cookie" to "LOGIN_INFO=; Domain=.youtube.com; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+                ),
+            ).build(request)
+        }
+        assertEquals(0, m.signInCleared.value)
+        runCatching { m.ytAccountInfo() }
+        assertTrue(m.signInCleared.value > 0)
+        assertFalse(m.ytLoginStatus())
+    }
+
+    @Test
+    fun aPlaylistCallTurnedAwayAsksForSignIn() = runTest {
+        val m = manager(signedInJar()) { request ->
+            CannedResponse(status = 401, headers = listOf("Content-Type" to "application/json"), chunks = listOf("{}".encodeToByteArray())).build(request)
+        }
+        assertEquals("sign_in", assertFailsWith<EngineError> { m.playlistTargets("dQw4w9WgXcQ") }.code)
+        assertEquals("sign_in", assertFailsWith<EngineError> { m.addToPlaylist("PL1", "dQw4w9WgXcQ") }.code)
+        assertEquals(INVITE_REFUSED_CODE, assertFailsWith<EngineError> { m.joinPlaylist("PL1", "t") }.code)
+    }
 
     @Test
     fun loginUrlIsTheGoogleLogoutFlow() = runTest {

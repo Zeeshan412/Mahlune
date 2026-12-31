@@ -112,7 +112,6 @@
     <string name="playlist_saved">Waa lagu kaydiyay boggaaga</string>
     <string name="playlist_removed">Waa laga saaray boggaaga</string>
     <string name="menu_add_to_playlist">Ku dar xul</string>
-    <string name="yt_playlist_sign_in">Gal si aad u isticmaasho xulalkaaga YouTube</string>
     <string name="yt_playlist_added">Lagu daray %1$s</string>
     <string name="yt_playlist_created">La sameeyay xulka %1$s</string>
     <string name="yt_playlist_privacy_public">Lawada arko</string>

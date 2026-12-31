@@ -112,7 +112,6 @@
     <string name="playlist_saved">Salvestatud sinu kogusse</string>
     <string name="playlist_removed">Eemaldatud sinu kogust</string>
     <string name="menu_add_to_playlist">Lisa esitusloendisse</string>
-    <string name="yt_playlist_sign_in">YouTube'i esitusloendite kasutamiseks logi sisse</string>
     <string name="yt_playlist_added">Lisatud: %1$s</string>
     <string name="yt_playlist_created">Esitusloend loodud: %1$s</string>
     <string name="yt_playlist_privacy_public">Avalik</string>

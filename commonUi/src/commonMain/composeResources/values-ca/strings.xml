@@ -112,7 +112,6 @@
     <string name="playlist_saved">S'ha desat a la teva biblioteca</string>
     <string name="playlist_removed">S'ha tret de la teva biblioteca</string>
     <string name="menu_add_to_playlist">Afegeix a una llista</string>
-    <string name="yt_playlist_sign_in">Inicia la sessió per fer servir les teves llistes de YouTube</string>
     <string name="yt_playlist_added">S'ha afegit a %1$s</string>
     <string name="yt_playlist_created">S'ha creat la llista %1$s</string>
     <string name="yt_playlist_privacy_public">Pública</string>

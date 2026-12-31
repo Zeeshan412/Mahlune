@@ -112,7 +112,6 @@
     <string name="playlist_saved">Зачувано во вашата библиотека</string>
     <string name="playlist_removed">Отстрането од вашата библиотека</string>
     <string name="menu_add_to_playlist">Додај во плејлиста</string>
-    <string name="yt_playlist_sign_in">Најавете се за да ги користите плејлистите на YouTube</string>
     <string name="yt_playlist_added">Додадено во „%1$s“</string>
     <string name="yt_playlist_created">Создадена е плејлистата „%1$s“</string>
     <string name="yt_playlist_privacy_public">Јавна</string>

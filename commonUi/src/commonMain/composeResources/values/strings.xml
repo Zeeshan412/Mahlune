@@ -74,6 +74,11 @@
 
     <!-- Discover tabs -->
     <string name="tab_home">Home</string>
+    <string name="tab_history">History</string>
+    <string name="history_empty">The songs you play will show up here.</string>
+    <string name="history_clear_title">Clear history?</string>
+    <string name="history_clear_body">The list of songs you played in this app will be emptied. Your downloads and playlists stay.</string>
+    <string name="history_clear_confirm">Clear</string>
     <string name="tab_music">Trending music</string>
     <string name="tab_recommended">Recommended</string>
     <string name="tab_top_tracks">Top tracks</string>
@@ -154,7 +159,24 @@
     <string name="playlist_saved">Saved to your library</string>
     <string name="playlist_removed">Removed from your library</string>
     <string name="menu_add_to_playlist">Add to playlist</string>
-    <string name="yt_playlist_sign_in">Sign in to use your YouTube playlists</string>
+    <string name="yt_playlist_sign_in_title">Sign in to YouTube</string>
+    <string name="yt_playlist_sign_in_body">Your YouTube playlists need your YouTube account. Sign in and we’ll carry on from here.</string>
+    <string name="playlist_private_title">This playlist is private</string>
+    <string name="playlist_private_body">Only you can open it, so your friends would see nothing. Make it unlisted and anyone with the link can open it. It still won’t show up in search.</string>
+    <string name="playlist_make_unlisted">Make unlisted</string>
+    <string name="error_playlist_private">This playlist can’t be opened. It is private or was deleted. If a friend sent it, ask them to set it to Unlisted on YouTube.</string>
+    <string name="collab_title">Invite people to add songs</string>
+    <string name="collab_explain">Send the invite link to your friends. Once they join, all of you can add songs to this playlist. They can remove only the songs they added.</string>
+    <string name="collab_send">Send invite</string>
+    <string name="collab_stop">Stop sharing and remove everyone</string>
+    <string name="collab_closed">Only you can add songs now</string>
+    <string name="collab_join_title">You’re invited</string>
+    <string name="collab_join_body">Join to add songs to this playlist</string>
+    <string name="collab_join">Join</string>
+    <string name="collab_joined">You can now add songs to %1$s</string>
+    <string name="error_invite_refused">This invite didn’t work. You may have joined already, or the invite has ended.</string>
+    <string name="signin_ended">YouTube signed you out. Tap to sign in again</string>
+    <string name="error_sign_in_again">YouTube says you’re signed out. Sign in again to do this.</string>
     <string name="yt_playlist_added">Added to %1$s</string>
     <!-- Snackbar: the song is in the playlist %1$s from before, so nothing was added -->
     <string name="playlist_already_in">Already in %1$s</string>
@@ -440,6 +462,7 @@
     <string name="signin_paste_hint">In Chrome, open youtube.com → Developer tools → Network. Reload, click a Fetch/XHR request (generate_204 or getDatasyncIdsEndpoint), right-click → Copy as cURL, then paste here.</string>
     <string name="signin_paste_hint_firefox">In Firefox, open youtube.com → Developer tools → Network. Reload, click a Fetch/XHR request (generate_204 or getDatasyncIdsEndpoint), right-click → Copy as cURL, then paste here.</string>
     <string name="signin_paste_hint_safari">In Safari, enable Develop (Safari → Settings → Advanced → Show features for web developers). Open youtube.com → Web Inspector → Network. Reload, click a Fetch/XHR request (generate_204 or getDatasyncIdsEndpoint), right-click → Copy as cURL, then paste here.</string>
+    <string name="signin_paste_private">Do this in a private (incognito) window and close that window right after pasting. Otherwise YouTube soon signs the app out again.</string>
     <string name="signin_paste_label">Cookies</string>
     <string name="signin_paste_submit">Use these cookies</string>
     <string name="signin_paste_empty">Paste cookies copied from your browser</string>
@@ -760,6 +783,7 @@
     <string name="lyrics_none">No lyrics found for this song</string>
     <string name="lyrics_failed">Couldn’t load the lyrics. Check your connection.</string>
     <string name="cd_airplay">AirPlay</string>
+    <string name="cd_speakers">Speakers and headphones</string>
     <string name="menu_search_lyrics">Search lyrics</string>
     <string name="menu_speed_pitch">Speed &amp; pitch</string>
     <string name="playlist_menu_import_device">Import from device</string>

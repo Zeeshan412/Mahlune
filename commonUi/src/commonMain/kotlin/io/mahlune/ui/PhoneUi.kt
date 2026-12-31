@@ -77,9 +77,12 @@ internal interface SystemVolume {
 @Composable
 internal expect fun rememberSystemVolume(): SystemVolume?
 
-/** Opens the system's list of speakers and AirPlay devices; null where there is none. */
+/** The system's list of speakers and headphones to play on. */
+internal class RoutePicker(val airPlay: Boolean, val open: () -> Unit)
+
+/** Null where there is none. */
 @Composable
-internal expect fun rememberRoutePicker(): (() -> Unit)?
+internal expect fun rememberRoutePicker(): RoutePicker?
 
 /** A round glass button of the phone's top bars. */
 @Composable

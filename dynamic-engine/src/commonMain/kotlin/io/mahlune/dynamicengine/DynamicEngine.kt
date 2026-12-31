@@ -159,8 +159,10 @@ class DynamicEngine internal constructor(
             cookieJar: CookieJar = client.cookieJar,
             settings: SettingsStore? = null,
             remoteFeature: (suspend (String) -> JsonElement?)? = null,
+            onSignInCleared: () -> Unit = {},
         ): DynamicEngine = createEngine(
             client, appVersion, dispatcher, logger, engineJs, cacheStore, cookieJar, settings, remoteFeature,
+            onSignInCleared = onSignInCleared,
         )
 
         /** Create from [compile]d bytecode of a bundle — `versions.app` is only known here, so it
@@ -209,10 +211,11 @@ class DynamicEngine internal constructor(
             settings: SettingsStore? = null,
             remoteFeature: (suspend (String) -> JsonElement?)? = null,
             onCapturedEntry: ((CacheStore.Entry) -> Unit)? = null,
+            onSignInCleared: () -> Unit = {},
             extraInstall: QuickJsRuntime.(ParkedLoggers) -> Unit = {},
         ): DynamicEngine = boot(logger, ParkedLoggers(logger)) { parked ->
             QuickJsRuntime.create(engineJs, appVersion, dispatcher, onLog = logger?.let(::jsLog)) {
-                installHost(it, client, parked, cacheStore, cookieJar, settings, remoteFeature, onCapturedEntry)
+                installHost(it, client, parked, cacheStore, cookieJar, settings, remoteFeature, onCapturedEntry, onSignInCleared)
                 it.extraInstall(parked)
             }
         }
@@ -226,9 +229,10 @@ class DynamicEngine internal constructor(
             settings: SettingsStore?,
             remoteFeature: (suspend (String) -> JsonElement?)?,
             onCapturedEntry: ((CacheStore.Entry) -> Unit)? = null,
+            onSignInCleared: () -> Unit = {},
         ) {
             runtime.installHttp(client, parked)
-            runtime.installCookies(cookieJar, parked)
+            runtime.installCookies(cookieJar, parked, onSignInCleared)
             runtime.installCapture(cacheStore, parked, onCapturedEntry)
             if (cacheStore != null) runtime.installCache(cacheStore, parked)
             if (settings != null) runtime.installSettings(settings, parked)

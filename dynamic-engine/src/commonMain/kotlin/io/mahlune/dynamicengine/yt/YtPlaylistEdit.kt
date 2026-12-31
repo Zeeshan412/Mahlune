@@ -74,3 +74,78 @@ suspend fun DynamicEngineManager.createPlaylist(
         },
     ) { readCreatedPlaylistId(it) }
 }
+
+/** What the viewer may do with a playlist. */
+data class YtPlaylistAccess(
+    /** The viewer made it. */
+    val owned: Boolean,
+    /** [YtPlaylistTarget.PUBLIC]…; null for someone else's playlist, or when YouTube didn't say. */
+    val privacy: String?,
+    /** Other people can add songs to it. */
+    val shared: Boolean,
+)
+
+suspend fun DynamicEngineManager.playlistAccess(playlistId: String, logger: Logger? = null): YtPlaylistAccess =
+    use { engine ->
+        engine.jsonCommand(
+            "yt/playlist/access",
+            log = logger.cmd("playlistAccess", "playlistId" to playlistId),
+            writeFields = { w -> w.name("playlistId").value(playlistId) },
+        ) { readPlaylistAccess(it) }
+    }
+
+/** Lets other people add songs to the viewer's [playlistId]; returns the invite's token, for [joinPlaylist]. YouTube
+ *  refuses it on a private playlist. */
+suspend fun DynamicEngineManager.inviteToPlaylist(playlistId: String, logger: Logger? = null): String = use { engine ->
+    engine.jsonCommand(
+        "yt/playlist/invite",
+        log = logger.cmd("inviteToPlaylist", "playlistId" to playlistId),
+        writeFields = { w -> w.name("playlistId").value(playlistId) },
+    ) { readInviteToken(it) }
+}
+
+/** Joins someone's [playlistId] by an invite's [token]: the viewer can then add songs to it. An ended invite, or having
+ *  joined already, fails with [INVITE_REFUSED_CODE]. */
+suspend fun DynamicEngineManager.joinPlaylist(playlistId: String, token: String, logger: Logger? = null) {
+    use { engine ->
+        engine.jsonCommand(
+            "yt/playlist/join",
+            log = logger.cmd("joinPlaylist", "playlistId" to playlistId),
+            writeFields = { w ->
+                w.name("playlistId").value(playlistId)
+                w.name("token").value(token)
+            },
+        ) { it.skipValue() }
+    }
+}
+
+/** Ends every invite to the viewer's [playlistId] and takes everyone else off it. */
+suspend fun DynamicEngineManager.closePlaylist(playlistId: String, logger: Logger? = null) {
+    use { engine ->
+        engine.jsonCommand(
+            "yt/playlist/close",
+            log = logger.cmd("closePlaylist", "playlistId" to playlistId),
+            writeFields = { w -> w.name("playlistId").value(playlistId) },
+        ) { it.skipValue() }
+    }
+}
+
+/** Sets who can open the viewer's [playlistId]: [privacy] is one of [YtPlaylistTarget.PUBLIC]…. */
+suspend fun DynamicEngineManager.setPlaylistPrivacy(playlistId: String, privacy: String, logger: Logger? = null) {
+    use { engine ->
+        engine.jsonCommand(
+            "yt/playlist/privacy",
+            log = logger.cmd("setPlaylistPrivacy", "playlistId" to playlistId, "privacy" to privacy),
+            writeFields = { w ->
+                w.name("playlistId").value(playlistId)
+                w.name("privacy").value(privacy)
+            },
+        ) { it.skipValue() }
+    }
+}
+
+/** The engine's code for an invite YouTube turned down. */
+const val INVITE_REFUSED_CODE = "invite_refused"
+
+/** The engine's code for a playlist the viewer can't open: private to someone else, or deleted. */
+const val PLAYLIST_PRIVATE_CODE = "playlist_private"

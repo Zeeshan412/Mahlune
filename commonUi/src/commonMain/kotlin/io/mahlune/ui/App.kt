@@ -152,12 +152,13 @@ import io.mahlune.ui.resources.section_yt_music
 import io.mahlune.ui.resources.signin_button
 import io.mahlune.ui.resources.library_tab_playlists
 import io.mahlune.ui.resources.tab_account_library
+import io.mahlune.ui.resources.tab_history
 import io.mahlune.ui.resources.tab_home
 import io.mahlune.ui.resources.tab_music
 import io.mahlune.ui.resources.tab_recommended
 import io.mahlune.ui.resources.tab_top_tracks
 import io.mahlune.ui.resources.ymix_section
-import io.mahlune.ui.resources.yt_playlist_sign_in
+import io.mahlune.ui.resources.signin_ended
 import io.mahlune.ui.strings.StringResource
 import io.mahlune.ui.strings.getString
 import io.mahlune.ui.strings.stringResource
@@ -464,6 +465,9 @@ private fun AppRoot(
             // Trending music on a fresh install — Home stays empty until YouTube has watch history.
             mutableStateOf(discoverTabs.firstOrNull { it.key == saved } ?: if (phoneLook) discoverTabs.first() else DiscoverTab.Music)
         }
+        val homeTabs = remember(graph) { homeTabsFor(graph) }
+        // Opens on Home, not on the tab it was left on.
+        var homeTab by rememberSaveable { mutableStateOf(DiscoverTab.Home) }
         LaunchedEffect(discoverTab) { graph.settings.put(AppSettings.lastDiscoverTab, discoverTab.key) }
         // Live swipe progress (−1..1) so the Discover underline tracks the drag, not just the commit.
         var discoverDrag by remember { mutableFloatStateOf(0f) }
@@ -519,19 +523,13 @@ private fun AppRoot(
         // Add-to-playlist / save-queue entry points (video menus, Now Playing) set this; the host below
         // shows the dialog. Hoisted to the root for the same reason as the download launcher.
         var ytPlaylistRequest by remember { mutableStateOf<YtPlaylistRequest?>(null) }
-        val ytPlaylistSignIn = stringResource(Res.string.yt_playlist_sign_in)
-        val ytPlaylistActions = remember(signedIn, ytPlaylistSignIn) {
+        val ytPlaylistActions = remember(signedIn) {
+            fun open(request: YtPlaylistRequest) {
+                ytPlaylistRequest = if (signedIn) request else YtPlaylistRequest.SignIn(request)
+            }
             YtPlaylistActions(
-                addToPlaylist = { videoId ->
-                    if (signedIn) ytPlaylistRequest = YtPlaylistRequest.Add(videoId) else showSnackbar(ytPlaylistSignIn)
-                },
-                saveAsPlaylist = { videoIds ->
-                    if (signedIn) {
-                        ytPlaylistRequest = YtPlaylistRequest.Create(videoIds, fromQueue = true)
-                    } else {
-                        showSnackbar(ytPlaylistSignIn)
-                    }
-                },
+                addToPlaylist = { videoId -> open(YtPlaylistRequest.Add(videoId)) },
+                saveAsPlaylist = { videoIds -> open(YtPlaylistRequest.Create(videoIds, fromQueue = true)) },
             )
         }
         // Scan results are notification-class: shown on whatever screen is open — collected at the root,
@@ -731,6 +729,16 @@ private fun AppRoot(
             nowPlayingPeeking = false
             afterSignIn = onSignedIn
             openLogin()
+        }
+        val signInResolverNow by androidx.compose.runtime.rememberUpdatedState(signInResolver)
+        LaunchedEffect(accountController) {
+            accountController.endedByYouTube.collect {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val message = getString(Res.string.signin_ended)
+                launch {
+                    snackbarHostState.showSnackbar(AppMessage(message, tapIcon = Icons.Outlined.Person) { signInResolverNow.signIn {} })
+                }
+            }
         }
         // A "captcha" failure's action: the in-app browser where a shell has one, else sign-in (the
         // desktop has no WebView; onLoginComplete refreshes the session and retries what failed).
@@ -1339,6 +1347,11 @@ private fun AppRoot(
                                                     },
                                                 )
                                             }
+                                            if (phoneLook && section == AppSection.YtMusic && homeTabs.size > 1) {
+                                                UnderlineTabRow(homeTab, homeTabs, { discoverDrag }, { homeTab = it }) { t, active ->
+                                                    TabLabel(stringResource(t.label), active)
+                                                }
+                                            }
                                             if (section == AppSection.Discover && !wide) {
                                                 if (phoneLook) {
                                                     UnderlineTabRow(discoverTab, discoverTabs, { discoverDrag }, { discoverTab = it }) { t, active ->
@@ -1480,9 +1493,10 @@ private fun AppRoot(
                                                 }
                                                 AppSection.YtMusic -> if (phoneLook) {
                                                     SwipeTabSwitcher(
-                                                        DiscoverTab.Home,
-                                                        listOf(DiscoverTab.Home),
-                                                        onSelect = {},
+                                                        homeTab,
+                                                        homeTabs,
+                                                        onSelect = { homeTab = it },
+                                                        onDragProgress = { discoverDrag = it },
                                                         leadingEdgeReserve = NavDrawerEdgeReserve,
                                                         onLeadingEdgeSwipe = if (railWindow) null else { { scope.launch { drawer.open() } } },
                                                     ) { discoverFeed(it) }
@@ -1677,7 +1691,14 @@ private fun AppRoot(
                 DownloadDialogHost(graph, pendingDownload) { pendingDownload = null }
                 QuickDownloadHost(graph, pendingQuickDownload) { pendingQuickDownload = null }
                 QuickDownloadHost(graph, pendingFormatDownload?.first, pendingFormatDownload?.second) { pendingFormatDownload = null }
-                YtPlaylistHost(graph, ytPlaylistRequest) { ytPlaylistRequest = null }
+                YtPlaylistHost(
+                    graph,
+                    ytPlaylistRequest,
+                    onSignIn = { next ->
+                        ytPlaylistRequest = null
+                        signInResolver.signIn { ytPlaylistRequest = next }
+                    },
+                ) { ytPlaylistRequest = null }
                 stationCreator?.let { StationSignInDialog(it) }
                 RemotePlayHost(graph, showSnackbar)
             }
@@ -1696,12 +1717,17 @@ private fun AppRoot(
 /** [key] is what a restart resumes by: fixed, shared with the Rust app, never renamed. */
 enum class DiscoverTab(val key: String, val label: StringResource, val icon: ImageVector, val hasFeed: Boolean) {
     Home("home", Res.string.tab_home, Icons.Outlined.Home, hasFeed = true),
+    History("history", Res.string.tab_history, Icons.Outlined.History, hasFeed = false),
     Music("music", Res.string.tab_music, Icons.Outlined.MusicNote, hasFeed = true),
     Recommended("recommended", Res.string.tab_recommended, Icons.Default.StarBorder, hasFeed = true),
     TopTracks("top_tracks", Res.string.tab_top_tracks, Icons.AutoMirrored.Outlined.TrendingUp, hasFeed = true),
     Playlists("playlists", Res.string.library_tab_playlists, Icons.AutoMirrored.Outlined.QueueMusic, hasFeed = false),
     Account("account", Res.string.tab_account_library, Icons.Outlined.Person, hasFeed = false),
 }
+
+/** The tabs of a phone's or computer's Home page. */
+internal fun homeTabsFor(graph: AppGraph): List<DiscoverTab> =
+    if (graph.playHistory == null) listOf(DiscoverTab.Home) else listOf(DiscoverTab.Home, DiscoverTab.History)
 
 /** A guest has no account and keeps no YouTube play history: no Account, no Top tracks. */
 internal fun discoverTabsFor(graph: AppGraph): List<DiscoverTab> =
@@ -1710,7 +1736,7 @@ internal fun discoverTabsFor(graph: AppGraph): List<DiscoverTab> =
         listOf(DiscoverTab.TopTracks, DiscoverTab.Account, DiscoverTab.Playlists).filter { !graph.guest || it == DiscoverTab.Playlists }
     } else {
         DiscoverTab.entries.filter {
-            it != DiscoverTab.Playlists && (!graph.guest || (it != DiscoverTab.Account && it != DiscoverTab.TopTracks))
+            it != DiscoverTab.Playlists && (it != DiscoverTab.History || graph.playHistory != null) && (!graph.guest || (it != DiscoverTab.Account && it != DiscoverTab.TopTracks))
         }
     }
 
@@ -1819,7 +1845,9 @@ private fun DiscoverFeed(
     onDeeplink: ((link: String, title: String?) -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
 ) {
-    if (tab == DiscoverTab.Account || tab == DiscoverTab.Playlists) {
+    if (tab == DiscoverTab.History) {
+        HistoryScreen(graph, coordinator)
+    } else if (tab == DiscoverTab.Account || tab == DiscoverTab.Playlists) {
         // The user/library tab: spinner until the profile probe finishes, then the sign-in
         // preface when logged out or the account library when in.
         if (!profileReady) {

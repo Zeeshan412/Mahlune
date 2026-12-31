@@ -92,6 +92,7 @@ import io.mahlune.ui.resources.signin_paste_guide_right_click
 import io.mahlune.ui.resources.signin_paste_hint
 import io.mahlune.ui.resources.signin_paste_hint_firefox
 import io.mahlune.ui.resources.signin_paste_hint_safari
+import io.mahlune.ui.resources.signin_paste_private
 import io.mahlune.ui.strings.StringResource
 import io.mahlune.ui.strings.stringResource
 import kotlinx.coroutines.isActive
@@ -330,6 +331,13 @@ internal fun CookieCopyGuide(modifier: Modifier = Modifier) {
         Text(
             stringResource(browser.hint),
             style = TextStyle(fontSize = 13.sp, color = DesignColors.InkMuted),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // A copied session dies when the browser it came from refreshes its own.
+        Text(
+            stringResource(Res.string.signin_paste_private),
+            style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.InkSecondary),
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )

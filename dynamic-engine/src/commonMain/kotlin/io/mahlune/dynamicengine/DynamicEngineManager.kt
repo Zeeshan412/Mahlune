@@ -14,7 +14,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -72,6 +76,12 @@ class DynamicEngineManager(
      *  and every successful [swap]) — the shells stamp it onto the Sentry scope. */
     private val onBackendVersion: ((Int) -> Unit)? = null,
 ) {
+
+    private val _signInCleared = MutableStateFlow(0)
+
+    /** Counts the times the engine emptied a sign-in cookie: YouTube ended the sign-in, or the app signed out. Each
+     *  is a cue to ask [io.mahlune.dynamicengine.yt.ytLoginStatus] again; the count itself means nothing. */
+    val signInCleared: StateFlow<Int> = _signInCleared.asStateFlow()
 
     private val stintLog = logger?.fork("engine-stint")
     private val mgrLog = logger?.fork("engine-manager")
@@ -168,7 +178,9 @@ class DynamicEngineManager(
         val thread = EngineThread()
         try {
             return withContext(thread.dispatcher) {
-                val engine = DynamicEngine.create(client, appVersion, thread.dispatcher, logger, js, cacheStore, cookieJar, settings, remoteFeature)
+                val engine = DynamicEngine.create(client, appVersion, thread.dispatcher, logger, js, cacheStore, cookieJar, settings, remoteFeature) {
+                    _signInCleared.update { it + 1 }
+                }
                 try {
                     engine.healthCheck()
                 } catch (t: Throwable) {

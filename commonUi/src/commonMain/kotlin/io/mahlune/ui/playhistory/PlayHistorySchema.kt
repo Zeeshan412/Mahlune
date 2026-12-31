@@ -8,10 +8,10 @@ import app.cash.sqldelight.db.SqlSchema
 /**
  * Watch-time tables are accumulators; [yt_video_metadata] is a display snapshot for the YouTube
  * chart (legacy split: YtPlayHistoryDb vs YtVideoMetadataDb). [play_again] holds whole saved queues
- * ([PlayAgainStore]). [imported_watch_time] is how much of a row's watch time came from another app.
+ * ([PlayAgainStore]). [play_log] is the History tab: each song once per day it was played ([PlayLogStore]). [imported_watch_time] is how much of a row's watch time came from another app.
  */
 object PlayHistorySchema : SqlSchema<QueryResult.Value<Unit>> {
-    override val version: Long get() = 6
+    override val version: Long get() = 7
 
     override fun create(driver: SqlDriver): QueryResult.Value<Unit> {
         driver.exec(
@@ -31,6 +31,7 @@ object PlayHistorySchema : SqlSchema<QueryResult.Value<Unit>> {
         addPlayAgainStrip(driver)
         addPlayAgainSource(driver)
         createImportedWatchTime(driver)
+        createPlayLog(driver)
         return QueryResult.Unit
     }
 
@@ -84,7 +85,42 @@ object PlayHistorySchema : SqlSchema<QueryResult.Value<Unit>> {
         if (oldVersion < 6) {
             createImportedWatchTime(driver)
         }
+        if (oldVersion < 7) {
+            createPlayLog(driver)
+            // What was played before the log existed, by its last play.
+            driver.exec(
+                """
+                INSERT INTO play_log(song, played_at, video_id, title, artist, thumbnail_url, duration, duration_ms)
+                SELECT h.video_id, h.tracked_at, h.video_id, m.title, m.artist, m.thumbnail_url, m.duration, m.duration_ms
+                FROM yt_play_history h JOIN yt_video_metadata m ON m.video_id = h.video_id
+                """.trimIndent(),
+            )
+        }
         return QueryResult.Unit
+    }
+
+    private fun createPlayLog(driver: SqlDriver) {
+        driver.exec(
+            """
+            CREATE TABLE play_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                song TEXT NOT NULL,
+                played_at INTEGER NOT NULL,
+                video_id TEXT,
+                uri TEXT,
+                media_id INTEGER,
+                title TEXT NOT NULL,
+                artist TEXT,
+                album TEXT,
+                thumbnail_url TEXT,
+                duration TEXT,
+                duration_ms INTEGER,
+                channel_url TEXT
+            )
+            """.trimIndent(),
+        )
+        driver.exec("CREATE INDEX play_log_played_at ON play_log(played_at)")
+        driver.exec("CREATE INDEX play_log_song ON play_log(song)")
     }
 
     private fun createYtHistory(driver: SqlDriver) {

@@ -13,6 +13,11 @@ import type { JsLogger } from "../../protocol/logger";
 
 const ORIGIN = "https://www.youtube.com";
 
+/** A 401 is YouTube saying nobody is signed in, whatever the app believes: its own code, so the app can offer sign-in. */
+export function siteCodeOf(status: number, siteCode: string): string {
+  return status === 401 ? "sign_in" : siteCode;
+}
+
 /**
  * POST `youtubei/v1/<endpoint>` with `fields` merged next to the context. The hl/gl pair is the
  * ENGINE's own (the pick, else the session's server-echoed answer); only a page YouTube leaves
@@ -32,7 +37,7 @@ export async function innertubeJson(
   const res = await innertubeResponse(endpoint, fields, log, gl, fieldMask, timeoutMs);
   if (!res.ok) {
     res.close();
-    throw JsEngineErrorImpl.httpStatus("yt " + endpoint, res.status, "E20140");
+    throw JsEngineErrorImpl.httpStatus("yt " + endpoint, res.status, siteCodeOf(res.status, "E20140"));
   }
   return res.jsonObject();
 }
@@ -50,7 +55,7 @@ export async function innertubeJsonOrNotFound(
   }
   if (!res.ok) {
     res.close();
-    throw JsEngineErrorImpl.httpStatus("yt " + endpoint, res.status, "E20141");
+    throw JsEngineErrorImpl.httpStatus("yt " + endpoint, res.status, siteCodeOf(res.status, "E20141"));
   }
   return res.jsonObject();
 }

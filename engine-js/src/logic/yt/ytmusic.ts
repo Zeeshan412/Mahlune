@@ -8,6 +8,7 @@ import { JsEngineErrorImpl } from "../../protocol/command";
 import { HttpRequest } from "../../protocol/http";
 import { DESKTOP_UA, SESSION_MAX_AGE_MS, effectiveLocale, getSession } from "./session";
 import type { YtSession } from "./session";
+import { siteCodeOf } from "./innertube";
 import { executeWithCookies } from "./cookies";
 import { jsLogger } from "../../protocol/logger";
 import type { JsLogger } from "../../protocol/logger";
@@ -39,7 +40,7 @@ export async function musicJson(
   }
   if (!res.ok) {
     res.close();
-    throw JsEngineErrorImpl.httpStatus("ytmusic " + endpoint, res.status, "E20142");
+    throw JsEngineErrorImpl.httpStatus("ytmusic " + endpoint, res.status, siteCodeOf(res.status, "E20142"));
   }
   return res.jsonObject();
 }

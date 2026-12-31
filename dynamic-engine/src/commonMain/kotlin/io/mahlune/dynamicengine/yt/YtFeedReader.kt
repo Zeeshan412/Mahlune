@@ -635,6 +635,36 @@ private suspend fun readPlaylistTarget(r: JsonReader): YtPlaylistTarget {
     return YtPlaylistTarget(playlistId, title, privacy, containsVideo)
 }
 
+internal suspend fun readPlaylistAccess(r: JsonReader): YtPlaylistAccess {
+    var owned = false
+    var privacy: String? = null
+    var shared = false
+    r.beginObject()
+    while (r.hasNextObjectKey()) {
+        when (r.nextKey()) {
+            "owned" -> owned = r.boolean()
+            "privacy" -> privacy = r.stringOrNull()
+            "shared" -> shared = r.boolean()
+            else -> r.skipValue()
+        }
+    }
+    r.endObject()
+    return YtPlaylistAccess(owned, privacy, shared)
+}
+
+internal suspend fun readInviteToken(r: JsonReader): String {
+    var token = ""
+    r.beginObject()
+    while (r.hasNextObjectKey()) {
+        when (r.nextKey()) {
+            "token" -> token = r.stringOrNull().orEmpty()
+            else -> r.skipValue()
+        }
+    }
+    r.endObject()
+    return token
+}
+
 internal suspend fun readCreatedPlaylistId(r: JsonReader): String {
     var playlistId = ""
     r.beginObject()

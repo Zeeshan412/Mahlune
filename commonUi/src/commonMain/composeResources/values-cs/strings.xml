@@ -112,7 +112,6 @@
     <string name="playlist_saved">Uloženo do knihovny</string>
     <string name="playlist_removed">Odebráno z knihovny</string>
     <string name="menu_add_to_playlist">Přidat do playlistu</string>
-    <string name="yt_playlist_sign_in">Přihlaste se a používejte své playlisty YouTube</string>
     <string name="yt_playlist_added">Přidáno do %1$s</string>
     <string name="yt_playlist_created">Vytvořen playlist %1$s</string>
     <string name="yt_playlist_privacy_public">Veřejný</string>

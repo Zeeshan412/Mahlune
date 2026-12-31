@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.ArrowCircleDown
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
@@ -44,7 +45,7 @@ import kotlinx.coroutines.delay
 internal val LocalDownloadMessage = compositionLocalOf<(String) -> Unit> { {} }
 
 /** A passing message; [onTap] makes it a button. It times itself ([AppMessageHost]), so the host must not. */
-internal class AppMessage(override val message: String, val onTap: (() -> Unit)? = null) : SnackbarVisuals {
+internal class AppMessage(override val message: String, val tapIcon: ImageVector = Icons.Rounded.ArrowCircleDown, val onTap: (() -> Unit)? = null) : SnackbarVisuals {
     override val actionLabel: String? = null
     override val withDismissAction = false
     override val duration = SnackbarDuration.Indefinite
@@ -70,13 +71,13 @@ internal fun AppMessageHost(state: SnackbarHostState, modifier: Modifier) {
             LaunchedEffect(swipe.currentValue) {
                 if (swipe.currentValue != SwipeToDismissBoxValue.Settled) data.dismiss()
             }
-            SwipeToDismissBox(swipe, backgroundContent = {}) { MessagePill(data, message?.onTap) }
+            SwipeToDismissBox(swipe, backgroundContent = {}) { MessagePill(data, message?.tapIcon, message?.onTap) }
         }
     }
 }
 
 @Composable
-private fun MessagePill(data: SnackbarData, onTap: (() -> Unit)?) {
+private fun MessagePill(data: SnackbarData, tapIcon: ImageVector?, onTap: (() -> Unit)?) {
     val action = data.visuals.actionLabel
     Row(
         Modifier
@@ -100,7 +101,7 @@ private fun MessagePill(data: SnackbarData, onTap: (() -> Unit)?) {
         horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onTap != null) Icon(Icons.Rounded.ArrowCircleDown, null, Modifier.size(20.dp), tint = DesignColors.Accent)
+        if (onTap != null && tapIcon != null) Icon(tapIcon, null, Modifier.size(20.dp), tint = DesignColors.Accent)
         Text(
             data.visuals.message,
             Modifier.weight(1f, fill = false),

@@ -112,7 +112,6 @@
     <string name="playlist_saved">Mentve a könyvtáradba</string>
     <string name="playlist_removed">Eltávolítva a könyvtáradból</string>
     <string name="menu_add_to_playlist">Hozzáadás lejátszási listához</string>
-    <string name="yt_playlist_sign_in">Jelentkezz be a YouTube-lejátszási listáid használatához</string>
     <string name="yt_playlist_added">Hozzáadva: %1$s</string>
     <string name="yt_playlist_created">Lejátszási lista létrehozva: %1$s</string>
     <string name="yt_playlist_privacy_public">Nyilvános</string>

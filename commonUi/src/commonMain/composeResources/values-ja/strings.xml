@@ -112,7 +112,6 @@
     <string name="playlist_saved">ライブラリに保存しました</string>
     <string name="playlist_removed">ライブラリから削除しました</string>
     <string name="menu_add_to_playlist">プレイリストに追加</string>
-    <string name="yt_playlist_sign_in">YouTube のプレイリストを使うにはサインインしてください</string>
     <string name="yt_playlist_added">%1$s に追加しました</string>
     <string name="yt_playlist_created">プレイリスト %1$s を作成しました</string>
     <string name="yt_playlist_privacy_public">公開</string>

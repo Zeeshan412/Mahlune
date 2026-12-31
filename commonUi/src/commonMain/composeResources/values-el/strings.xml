@@ -112,7 +112,6 @@
     <string name="playlist_saved">Αποθηκεύτηκε στη βιβλιοθήκη σας</string>
     <string name="playlist_removed">Αφαιρέθηκε από τη βιβλιοθήκη σας</string>
     <string name="menu_add_to_playlist">Προσθήκη σε λίστα αναπαραγωγής</string>
-    <string name="yt_playlist_sign_in">Συνδεθείτε για να χρησιμοποιήσετε τις λίστες αναπαραγωγής σας στο YouTube</string>
     <string name="yt_playlist_added">Προστέθηκε στη λίστα %1$s</string>
     <string name="yt_playlist_created">Δημιουργήθηκε η λίστα αναπαραγωγής %1$s</string>
     <string name="yt_playlist_privacy_public">Δημόσια</string>

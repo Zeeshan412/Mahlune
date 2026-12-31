@@ -112,7 +112,6 @@
     <string name="playlist_saved">In jou biblioteek gestoor</string>
     <string name="playlist_removed">Uit jou biblioteek verwyder</string>
     <string name="menu_add_to_playlist">Voeg by snitlys</string>
-    <string name="yt_playlist_sign_in">Meld aan om jou YouTube-snitlyste te gebruik</string>
     <string name="yt_playlist_added">By %1$s gevoeg</string>
     <string name="yt_playlist_created">Snitlys %1$s geskep</string>
     <string name="yt_playlist_privacy_public">Publiek</string>

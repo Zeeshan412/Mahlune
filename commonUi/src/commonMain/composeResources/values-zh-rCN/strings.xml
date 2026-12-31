@@ -112,7 +112,6 @@
     <string name="playlist_saved">已保存到你的媒体库</string>
     <string name="playlist_removed">已从你的媒体库中移除</string>
     <string name="menu_add_to_playlist">添加到播放列表</string>
-    <string name="yt_playlist_sign_in">登录后即可使用你的 YouTube 播放列表</string>
     <string name="yt_playlist_added">已添加到 %1$s</string>
     <string name="yt_playlist_created">已创建播放列表 %1$s</string>
     <string name="yt_playlist_privacy_public">公开</string>

@@ -83,7 +83,8 @@ footer a { color: inherit; }
 const query = new URLSearchParams(location.search);
 const pick = (name, shape) => { const v = query.get(name); return v && shape.test(v) ? v : null; };
 const video = pick('v', /^[\w-]{11}$/), list = pick('list', /^[\w-]{2,80}$/), channel = pick('channel', /^UC[\w-]{22}$/);
-const path = video ? 'watch?v=' + video + (list ? '&list=' + list : '') : list ? 'playlist?list=' + list : channel ? 'channel/' + channel : null;
+const invite = list && !video ? pick('jct', /^[\w.~%=-]{4,200}$/) : null; // asks whoever opens it to add songs
+const path = video ? 'watch?v=' + video + (list ? '&list=' + list : '') : list ? 'playlist?list=' + list + (invite ? '&jct=' + encodeURIComponent(invite) : '') : channel ? 'channel/' + channel : null;
 const $ = id => document.getElementById(id);
 if (path) {
   const page = 'https://www.youtube.com/' + path;
@@ -101,7 +102,7 @@ if (path) {
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
     .then(info => {
       $('title').textContent = document.title = info.title;
-      $('by').textContent = info.author_name;
+      $('by').textContent = invite ? 'You’re invited to add songs. Open it in Mahlune to join.' : info.author_name;
       if (!video && info.thumbnail_url) { show(info.thumbnail_url); $('cover').hidden = false; }
     })
     .catch(() => {}); // the page works without the name

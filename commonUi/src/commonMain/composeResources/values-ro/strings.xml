@@ -112,7 +112,6 @@
     <string name="playlist_saved">Salvat în biblioteca ta</string>
     <string name="playlist_removed">Eliminat din biblioteca ta</string>
     <string name="menu_add_to_playlist">Adaugă în playlist</string>
-    <string name="yt_playlist_sign_in">Conectează-te pentru a folosi playlisturile tale YouTube</string>
     <string name="yt_playlist_added">Adăugat în %1$s</string>
     <string name="yt_playlist_created">Playlistul %1$s a fost creat</string>
     <string name="yt_playlist_privacy_public">Public</string>

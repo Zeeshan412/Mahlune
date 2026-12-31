@@ -49,12 +49,15 @@ import io.mahlune.ui.resources.playlist_already_in
 import io.mahlune.ui.resources.playlist_create_confirm
 import io.mahlune.ui.resources.playlist_create_title
 import io.mahlune.ui.resources.playlist_name_hint
+import io.mahlune.ui.resources.signin_button
 import io.mahlune.ui.resources.yt_playlist_added
 import io.mahlune.ui.resources.yt_playlist_created
 import io.mahlune.ui.resources.yt_playlist_from_queue
 import io.mahlune.ui.resources.yt_playlist_privacy_private
 import io.mahlune.ui.resources.yt_playlist_privacy_public
 import io.mahlune.ui.resources.yt_playlist_privacy_unlisted
+import io.mahlune.ui.resources.yt_playlist_sign_in_body
+import io.mahlune.ui.resources.yt_playlist_sign_in_title
 import io.mahlune.ui.strings.getString
 import io.mahlune.ui.strings.stringResource
 import kmpcommon.log.Logger
@@ -78,10 +81,19 @@ sealed interface YtPlaylistRequest {
     data class Add(val videoId: String) : YtPlaylistRequest
 
     data class Create(val videoIds: List<String>, val fromQueue: Boolean) : YtPlaylistRequest
+
+    /** Nobody is signed in: offers it, for [next] to go on afterwards. */
+    data class SignIn(val next: YtPlaylistRequest) : YtPlaylistRequest
 }
 
 @Composable
-internal fun YtPlaylistHost(graph: AppGraph, request: YtPlaylistRequest?, onDone: () -> Unit) {
+internal fun YtPlaylistHost(
+    graph: AppGraph,
+    request: YtPlaylistRequest?,
+    /** Opens sign-in; the request shown next once it is done. */
+    onSignIn: (next: YtPlaylistRequest) -> Unit,
+    onDone: () -> Unit,
+) {
     var current by remember(request) { mutableStateOf(request) }
     val log = remember(graph) { graph.logger?.fork("YtPlaylist") }
     when (val shown = current) {
@@ -91,9 +103,37 @@ internal fun YtPlaylistHost(graph: AppGraph, request: YtPlaylistRequest?, onDone
             shown.videoId,
             log,
             onCreate = { current = YtPlaylistRequest.Create(listOf(shown.videoId), fromQueue = false) },
+            onSignedOut = { current = YtPlaylistRequest.SignIn(shown) },
             onDismiss = onDone,
         )
-        is YtPlaylistRequest.Create -> CreateYtPlaylistDialog(graph, shown, log, onDismiss = onDone)
+        is YtPlaylistRequest.Create -> CreateYtPlaylistDialog(
+            graph,
+            shown,
+            log,
+            onSignedOut = { current = YtPlaylistRequest.SignIn(shown) },
+            onDismiss = onDone,
+        )
+        is YtPlaylistRequest.SignIn -> YtPlaylistSignInDialog(onSignIn = { onSignIn(shown.next) }, onDismiss = onDone)
+    }
+}
+
+@Composable
+private fun YtPlaylistSignInDialog(onSignIn: () -> Unit, onDismiss: () -> Unit) {
+    ElevatedBarDialog(
+        title = stringResource(Res.string.yt_playlist_sign_in_title),
+        onDismiss = onDismiss,
+        canScrollBackward = false,
+        canScrollForward = false,
+        buttons = {
+            DialogSecondaryButton(stringResource(Res.string.dialog_cancel), onClick = onDismiss)
+            TextButton(onClick = onSignIn) { Text(stringResource(Res.string.signin_button), color = DesignColors.Accent) }
+        },
+    ) {
+        Text(
+            stringResource(Res.string.yt_playlist_sign_in_body),
+            style = TextStyle(fontSize = 14.sp, color = DesignColors.Ink),
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+        )
     }
 }
 
@@ -105,6 +145,7 @@ private fun AddToYtPlaylistDialog(
     videoId: String,
     log: Logger?,
     onCreate: () -> Unit,
+    onSignedOut: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -115,12 +156,15 @@ private fun AddToYtPlaylistDialog(
     var addResult by remember { mutableStateOf<Pair<YtPlaylistTarget, Throwable?>?>(null) }
     LaunchedEffect(videoId) {
         try {
-            targets = graph.engines.playlistTargets(videoId, log)
+            val own = graph.engines.playlistTargets(videoId, log)
+            val listed = own.mapTo(HashSet()) { it.playlistId }
+            targets = own + JoinedPlaylists.all(graph.settings).filterKeys { it !in listed }
+                .map { (id, title) -> YtPlaylistTarget(id, title, privacy = null, containsVideo = false) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
             log?.log(Logger.Level.WARN, "playlist targets failed", error)
-            loadErrorCode = error.errorCode() ?: "E20108"
+            if (error.errorCode() == SIGN_IN_CODE) onSignedOut() else loadErrorCode = error.errorCode() ?: "E20108"
         }
     }
     addResult?.let { (target, error) ->
@@ -183,7 +227,7 @@ private fun AddToYtPlaylistDialog(
                                 throw error
                             } catch (error: Throwable) {
                                 log?.log(Logger.Level.WARN, "add to playlist failed", error)
-                                addResult = target to error
+                                if (error.errorCode() == SIGN_IN_CODE) onSignedOut() else addResult = target to error
                             } finally {
                                 adding = null
                             }
@@ -223,7 +267,7 @@ private val PrivacyOptions = listOf(
 /** Name + privacy for a new YouTube playlist holding the request's videos; closes with a snackbar
  *  once created, stays open (snackbar) on failure. */
 @Composable
-private fun CreateYtPlaylistDialog(graph: AppGraph, request: YtPlaylistRequest.Create, log: Logger?, onDismiss: () -> Unit) {
+private fun CreateYtPlaylistDialog(graph: AppGraph, request: YtPlaylistRequest.Create, log: Logger?, onSignedOut: () -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val snackbar = LocalSnackbar.current
     var name by remember { mutableStateOf("") }
@@ -255,7 +299,7 @@ private fun CreateYtPlaylistDialog(graph: AppGraph, request: YtPlaylistRequest.C
                     throw error
                 } catch (error: Throwable) {
                     log?.log(Logger.Level.WARN, "create playlist failed", error)
-                    result = Result.failure(error)
+                    if (error.errorCode() == SIGN_IN_CODE) onSignedOut() else result = Result.failure(error)
                 } finally {
                     busy = false
                 }

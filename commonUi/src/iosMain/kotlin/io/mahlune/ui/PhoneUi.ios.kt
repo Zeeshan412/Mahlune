@@ -69,11 +69,15 @@ internal actual fun rememberSystemVolume(): SystemVolume? {
 /** iOS opens its AirPlay sheet only from an [AVRoutePickerView]'s button: one sits off to the side, pressed by the app's own. */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-internal actual fun rememberRoutePicker(): (() -> Unit)? {
+internal actual fun rememberRoutePicker(): RoutePicker? {
     val picker = remember { AVRoutePickerView(CGRectMake(-1000.0, -1000.0, 44.0, 44.0)) }
     DisposableEffect(picker) {
         UIApplication.sharedApplication.keyWindow?.insertSubview(picker, atIndex = 0)
         onDispose { picker.removeFromSuperview() }
     }
-    return { picker.subviews.firstNotNullOfOrNull { it as? UIButton }?.sendActionsForControlEvents(UIControlEventTouchUpInside) }
+    return remember(picker) {
+        RoutePicker(airPlay = true) {
+            picker.subviews.firstNotNullOfOrNull { it as? UIButton }?.sendActionsForControlEvents(UIControlEventTouchUpInside)
+        }
+    }
 }

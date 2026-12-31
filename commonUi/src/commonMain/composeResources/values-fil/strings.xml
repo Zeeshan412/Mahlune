@@ -112,7 +112,6 @@
     <string name="playlist_saved">Na-save sa iyong library</string>
     <string name="playlist_removed">Inalis sa iyong library</string>
     <string name="menu_add_to_playlist">Idagdag sa playlist</string>
-    <string name="yt_playlist_sign_in">Mag-sign in para magamit ang iyong mga YouTube playlist</string>
     <string name="yt_playlist_added">Idinagdag sa %1$s</string>
     <string name="yt_playlist_created">Nagawa ang playlist na %1$s</string>
     <string name="yt_playlist_privacy_public">Pampubliko</string>

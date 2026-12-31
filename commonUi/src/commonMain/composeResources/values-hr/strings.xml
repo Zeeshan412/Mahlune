@@ -112,7 +112,6 @@
     <string name="playlist_saved">Spremljeno u vašu zbirku</string>
     <string name="playlist_removed">Uklonjeno iz vaše zbirke</string>
     <string name="menu_add_to_playlist">Dodaj na popis za reprodukciju</string>
-    <string name="yt_playlist_sign_in">Prijavite se da biste koristili svoje YouTube popise za reprodukciju</string>
     <string name="yt_playlist_added">Dodano na %1$s</string>
     <string name="yt_playlist_created">Izrađen popis za reprodukciju %1$s</string>
     <string name="yt_playlist_privacy_public">Javno</string>
