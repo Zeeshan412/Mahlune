@@ -1,5 +1,7 @@
 package io.mahlune.ios
 
+import io.mahlune.player.PlaybackState
+import io.mahlune.player.PlaybackStatus
 import io.mahlune.player.Player
 import io.mahlune.player.isPlaying
 import io.mahlune.ui.showsPause
@@ -15,6 +17,7 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -48,6 +51,7 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.create
 import platform.Foundation.timeIntervalSince1970
+import platform.MediaPlayer.MPNowPlayingInfoCenter
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
@@ -105,21 +109,51 @@ internal class IosSoundInterruptions(
     /**
      * iOS can stop showing an app as its player while the app's music goes on, tells it nothing, and never shows it
      * again until its next start. So the first song started on returning to the app signs it up as at that start: the
-     * session given back and taken anew, in the one moment nothing sounds. Never beside a call or another app's sound,
-     * nor behind a locked screen, where iOS may refuse the session.
+     * session given back and taken anew, in the one moment nothing sounds. Never beside a call, nor behind a locked
+     * screen, where iOS may refuse the session. While another app still sounds, ours is taken over it without the
+     * giving back: that app is then the phone's player, and would stay it.
      */
     private fun renewIfAway() {
         val app = UIApplication.sharedApplication
         if (!wasAway || app.applicationState != UIApplicationState.UIApplicationStateActive) return
-        if (player.status.value.state.isPlaying() || !policy.undisturbed || session.otherAudioPlaying) return
+        if (player.status.value.state.isPlaying() || !policy.undisturbed) return
         wasAway = false
-        session.setActive(false, error = null)
+        if (!session.otherAudioPlaying) session.setActive(false, error = null)
         takeSound()
         log.debug { "signed up again ${describe()}" }
         IosMediaCard.renew?.invoke(true)
     }
 
-    private fun describe() = "category=${session.category} options=${session.categoryOptions} lost=$lost silence=${silence != null} " +
+    /**
+     * Claims the lock screen again for music that sounds: iOS gives it to the app that took the sound last. Taking an
+     * intact session once more changes nothing audible. Not beside a call, which it could cut off.
+     */
+    private fun claim(why: String) {
+        if (silence != null || !policy.playsAlone || session.otherAudioPlaying) return
+        if (!hasMusicSession()) {
+            takeSound()
+        } else {
+            val claimed = session.setActive(true, error = null)
+            log.debug { "claimed $why ok=$claimed ${describe()}" }
+        }
+        IosMediaCard.renew?.invoke(false)
+    }
+
+    /** A song that has just begun in the open app: by now iOS has heard it, so it can take the app for its player. */
+    private suspend fun claimOnceSounding() {
+        player.status.map { it.sounds() }.distinctUntilChanged().collectLatest { sounds ->
+            if (!sounds) return@collectLatest
+            delay(CLAIM_AFTER_MS)
+            claim("sounding")
+        }
+    }
+
+    private fun PlaybackStatus.sounds(): Boolean {
+        val now = state
+        return now is PlaybackState.Prepared && now.playWhenReady && !now.buffering && !now.ended
+    }
+
+    private fun describe() = "card=${MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo?.size ?: 0} category=${session.category} options=${session.categoryOptions} lost=$lost silence=${silence != null} " +
         "others=${session.otherAudioPlaying} hint=${session.secondaryAudioShouldBeSilencedHint} playing=${player.status.value.state.isPlaying()}"
 
     /** What iOS does around the app, for the log; the card is told again each time, as iOS may have dropped it. */
@@ -157,11 +191,15 @@ internal class IosSoundInterruptions(
             if (gone && onSpeaker) policy.onHeadphonesGone()
         }
         observeApp(UIApplicationWillResignActiveNotification, "leaving")
-        observeApp(UIApplicationDidEnterBackgroundNotification, "behind") { wasAway = true }
+        observeApp(UIApplicationDidEnterBackgroundNotification, "behind") {
+            wasAway = true
+            claim("behind")
+        }
         observeApp(UIApplicationDidBecomeActiveNotification, "back")
         observeApp(AVAudioSessionMediaServicesWereResetNotification, "iOS restarted its sound") { takeSound() }
         scope.launch { player.status.map { it.showsPause() }.distinctUntilChanged().collect { policy.onPlaying(it) } }
         scope.launch { watchOtherSound() }
+        scope.launch { claimOnceSounding() }
     }
 
     /** Reported only after two looks in a row, so a passing sound does not count. */
@@ -229,6 +267,8 @@ internal class IosSoundInterruptions(
     }
 
     companion object {
+        private const val CLAIM_AFTER_MS = 1_500L
+
         /** The app's one instance, made after the player it drives. */
         var current: IosSoundInterruptions? = null
     }

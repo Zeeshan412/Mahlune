@@ -130,7 +130,8 @@ class PlaylistSession(
         scope.launch {
             removeResult = try {
                 graph.engines.removeFromPlaylist(token, log)
-                feed.pager.removeItems { it.removeToken == token }
+                // Every copy of the song went with it.
+                feed.pager.removeItems { it.removeToken != null && it.id == item.id }
                 Result.success(item)
             } catch (error: CancellationException) {
                 throw error

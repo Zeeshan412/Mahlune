@@ -1582,7 +1582,7 @@ private fun AppRoot(
                                                 Modifier.align(Alignment.BottomCenter)
                                                     .fillMaxWidth()
                                                     .navigationBarsPadding()
-                                                    .padding(bottom = (underHomeBar - 14.dp).coerceAtLeast(0.dp))
+                                                    .padding(bottom = maxOf(underHomeBar - 14.dp, minOf(underHomeBar, systemButtonsHeight())))
                                                     .onSizeChanged { miniHeightPx = it.height },
                                             ) {
                                                 CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {

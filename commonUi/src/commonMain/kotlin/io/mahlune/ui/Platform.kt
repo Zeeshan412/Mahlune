@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.unit.Dp
 
 /** True where the primary pointer is a finger (Android/iOS). Mouse-driven platforms disable
  *  touch idioms like edge-swipe — Compose's mouse drag slop is ~0.1dp, so a whole-screen drag
@@ -91,3 +92,7 @@ internal expect fun Modifier.a11ySlider(
     enabled: Boolean,
     onSet: (Float) -> Unit,
 ): Modifier
+
+/** The height of a bar of system buttons or apps at the bottom of the screen, which hides what is under it; 0 for a bare home bar. */
+@Composable
+internal expect fun systemButtonsHeight(): Dp

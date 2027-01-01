@@ -10,6 +10,8 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import javax.accessibility.AccessibleRole
 
 internal actual val platformUsesTouch: Boolean = false
@@ -74,3 +76,6 @@ internal actual fun Modifier.fullscreenSidePadding(): Modifier = this
 
 @Composable
 internal actual fun Modifier.drawerEdgeGestureExclusion(enabled: Boolean): Modifier = this
+
+@Composable
+internal actual fun systemButtonsHeight(): Dp = 0.dp

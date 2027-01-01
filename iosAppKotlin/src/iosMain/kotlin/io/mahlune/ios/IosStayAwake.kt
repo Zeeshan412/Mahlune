@@ -15,13 +15,17 @@ import platform.AVFAudio.AVAudioPlayer
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.UIKit.UIApplicationState
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIBackgroundTaskInvalid
 import projectcommon.error.runSuspendCatching
 
 /**
  * Keeps the app awake behind a locked screen for what it still has to do. The next song of a queue: silence plays until
- * it does, in the music's own session, as iOS puts a silent app to sleep. And downloads: iOS grants them some seconds;
+ * it does, in the music's own session, as iOS puts a silent app to sleep. Not in the open app, which needs none: there
+ * the first sound iOS hears must be the song, for the app to become the phone's player. And downloads: iOS grants them some seconds;
  * those cut short go on when the app is back. Runs for the life of the app, on the main thread.
  */
 @OptIn(ExperimentalForeignApi::class)
@@ -44,7 +48,7 @@ internal class IosStayAwake(
             awaitsSound(player.status, recovering).collect { on ->
                 awaitingSound = on
                 hold()
-                playSilence(on)
+                updateSilence()
             }
         }
         scope.launch {
@@ -59,6 +63,13 @@ internal class IosStayAwake(
             hold()
             carryOn()
         }
+        NSNotificationCenter.defaultCenter.addObserverForName(
+            UIApplicationDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue,
+        ) { _ -> updateSilence() }
+        // On entering the foreground the app still counts as behind.
+        NSNotificationCenter.defaultCenter.addObserverForName(
+            UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue,
+        ) { _ -> updateSilence() }
         carryOn()
     }
 
@@ -68,7 +79,9 @@ internal class IosStayAwake(
         }
     }
 
-    private fun playSilence(on: Boolean) {
+    private fun updateSilence() {
+        val on = awaitingSound && UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground
+        if (on == (silence != null)) return
         log.debug { "silence while waiting for sound on=$on" }
         silence?.stop()
         silence = if (!on) null else AVAudioPlayer(silentWav(), null).apply {

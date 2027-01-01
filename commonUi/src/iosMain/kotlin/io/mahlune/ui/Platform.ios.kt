@@ -12,6 +12,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import platform.UIKit.UIApplication
 
 internal actual val platformUsesTouch: Boolean = true
@@ -82,3 +84,6 @@ internal actual fun Modifier.fullscreenSidePadding(): Modifier =
 
 @Composable
 internal actual fun Modifier.drawerEdgeGestureExclusion(enabled: Boolean): Modifier = this
+
+@Composable
+internal actual fun systemButtonsHeight(): Dp = 0.dp

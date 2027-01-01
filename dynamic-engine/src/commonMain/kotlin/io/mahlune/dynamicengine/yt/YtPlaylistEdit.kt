@@ -1,7 +1,9 @@
 package io.mahlune.dynamicengine.yt
 
 import io.mahlune.dynamicengine.DynamicEngineManager
+import io.mahlune.dynamicengine.EngineError
 import kmpcommon.log.Logger
+import kotlinx.coroutines.delay
 
 /** One of the signed-in viewer's own playlists, as the add-to-playlist picker lists it. */
 data class YtPlaylistTarget(
@@ -43,16 +45,27 @@ suspend fun DynamicEngineManager.addToPlaylist(playlistId: String, videoId: Stri
     }
 }
 
-/** Remove a video from the viewer's playlist through its [YtFeedItem.removeToken]. */
+/** Remove a video, every copy of it, from the viewer's playlist through its [YtFeedItem.removeToken]. Returns only once
+ *  YouTube no longer lists it there; fails with [STILL_IN_PLAYLIST_CODE] when it stays. */
 suspend fun DynamicEngineManager.removeFromPlaylist(removeToken: String, logger: Logger? = null) {
-    use { engine ->
+    val (playlistId, videoId) = use { engine ->
         engine.jsonCommand(
             "yt/playlist/remove",
             log = logger.cmd("removeFromPlaylist"),
             writeFields = { w -> w.name("token").value(removeToken) },
-        ) { it.skipValue() }
+        ) { readLeftInPlaylist(it) }
+    } ?: return
+    repeat(REMOVAL_LOOKS) {
+        delay(REMOVAL_LOOK_AFTER_MS)
+        val held = playlistTargets(videoId, logger).any { it.playlistId == playlistId && it.containsVideo }
+        if (!held) return
     }
+    throw EngineError.Technical(STILL_IN_PLAYLIST_CODE, "the playlist still holds the video", null, null, null, null)
 }
+
+private const val STILL_IN_PLAYLIST_CODE = "E20178"
+private const val REMOVAL_LOOKS = 3
+private const val REMOVAL_LOOK_AFTER_MS = 700L
 
 /** Create a playlist named [title] ([privacy] one of [YtPlaylistTarget.PUBLIC]…) holding [videoIds];
  *  returns its id. */

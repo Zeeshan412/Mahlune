@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.systemGestureExclusion
@@ -226,3 +227,6 @@ private fun android.view.View.activityWindow(): android.view.Window? {
     }
     return (context as? Activity)?.window
 }
+
+@Composable
+internal actual fun systemButtonsHeight(): Dp = with(LocalDensity.current) { WindowInsets.tappableElement.getBottom(this).toDp() }

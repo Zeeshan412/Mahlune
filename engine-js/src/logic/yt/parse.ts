@@ -977,7 +977,7 @@ function leafItem(key: string, value: unknown, shorts?: boolean): WireFeedItem |
   return null;
 }
 
-/** Engine-private prefix of a yt/playlist/remove token: `<prefix><playlistId>:<setVideoId>`. */
+/** Engine-private prefix of a yt/playlist/remove token: `<prefix><playlistId>:<setVideoId>:<videoId>`. */
 export const REMOVE_TOKEN_PREFIX = "yplrm1:";
 
 /** Tags a video with the removals its own menu offers: from the viewer's playlist, from the watch history. */
@@ -990,7 +990,9 @@ function withRemoveTokens(
     if (!isObj(v)) return;
     if (k === "playlistEditEndpoint") {
       const token = playlistRemoveToken(v);
-      if (token !== undefined && item["removeToken"] === undefined) item["removeToken"] = token;
+      if (token !== undefined && item["removeToken"] === undefined) {
+        item["removeToken"] = token + ":" + item["id"];
+      }
       return true;
     }
     if (k === "feedbackEndpoint") {

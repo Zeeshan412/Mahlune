@@ -678,6 +678,33 @@ internal suspend fun readCreatedPlaylistId(r: JsonReader): String {
     return playlistId
 }
 
+/** The `yt/playlist/remove` result: the playlist and video to look for once more; null when the video is gone. */
+internal suspend fun readLeftInPlaylist(r: JsonReader): Pair<String, String>? {
+    var left: Pair<String, String>? = null
+    r.beginObject()
+    while (r.hasNextObjectKey()) {
+        when (r.nextKey()) {
+            "left" -> {
+                var playlistId = ""
+                var videoId = ""
+                r.beginObject()
+                while (r.hasNextObjectKey()) {
+                    when (r.nextKey()) {
+                        "playlistId" -> playlistId = r.stringOrNull().orEmpty()
+                        "videoId" -> videoId = r.stringOrNull().orEmpty()
+                        else -> r.skipValue()
+                    }
+                }
+                r.endObject()
+                left = playlistId to videoId
+            }
+            else -> r.skipValue()
+        }
+    }
+    r.endObject()
+    return left
+}
+
 /** The `yt/resolve-link` result; null for "none" or a kind this app version doesn't know. */
 internal suspend fun readLinkTarget(r: JsonReader): YtLinkTarget? {
     var kind = ""

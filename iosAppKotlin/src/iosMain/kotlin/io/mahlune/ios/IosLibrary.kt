@@ -3,6 +3,7 @@ package io.mahlune.ios
 import androidx.compose.ui.unit.IntSize
 import io.mahlune.download.DownloadPipeline
 import io.mahlune.download.DownloadTask
+import io.mahlune.download.FragmentedMp4
 import io.mahlune.imageloader.DecodedImage
 import io.mahlune.imageloader.ImageFetcher
 import io.mahlune.imageloader.ImageLoadException
@@ -115,8 +116,23 @@ internal class IosLibrary(
                 store.relocateItem(item.id, moved)
             }
         }
+        repairDownloads()
         rescan(null) {}
         formerRoots.forEach { store.deleteBucket(it.id) }
+    }
+
+    /** Songs saved by early versions state twice their length; the changed file is then read anew by the scan. */
+    private suspend fun repairDownloads() = withContext(Dispatchers.IO) {
+        var repaired = 0
+        for (file in fileSystem.listOrNull(downloads).orEmpty()) {
+            if (!file.name.endsWith(".m4a", ignoreCase = true)) continue
+            try {
+                if (FragmentedMp4.repair(fileSystem, file)) repaired++
+            } catch (e: okio.IOException) {
+                logger.log(Logger.Level.WARN, "length of ${file.name} not repaired", e)
+            }
+        }
+        if (repaired > 0) logger.log(Logger.Level.INFO, "repaired the length of $repaired songs")
     }
 
     /**

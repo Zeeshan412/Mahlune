@@ -40,32 +40,38 @@ function videoIdsOf(args: Record<string, unknown>, command: string): string[] {
   return ids;
 }
 
-// {"videoId"} -> {"playlists": WirePlaylistTarget[]}: the viewer's playlists (Watch later included),
-// each flagged when it already holds the video.
+/** The viewer's playlists (Watch later included), each flagged when it already holds the video. */
+async function playlistTargets(videoId: string, log?: JsLogger): Promise<WirePlaylistTarget[]> {
+  const root = await innertubeJson(
+    "playlist/get_add_to_playlist",
+    { "videoIds": [videoId], "excludeWatchLater": false },
+    log,
+  );
+  const playlists: WirePlaylistTarget[] = [];
+  walk(root, (k, v) => {
+    if (k !== "playlistAddToOptionRenderer" || !isObj(v)) return;
+    const playlistId = asString(v["playlistId"]);
+    const title = textOf(v["title"]);
+    if (playlistId === undefined || title === undefined) return true;
+    const target: WirePlaylistTarget = { "playlistId": playlistId, "title": title };
+    const privacy = asString(v["privacy"]);
+    if (privacy !== undefined) target["privacy"] = privacy;
+    if (v["containsSelectedVideos"] === "ALL") target["containsVideo"] = true;
+    playlists.push(target);
+    return true;
+  });
+  return playlists;
+}
+
+// {"videoId"} -> {"playlists": WirePlaylistTarget[]}.
 onAccept(
   "yt/playlist/targets",
   commandHandler(async (src, out) => {
     const args = await src.readJsonObject();
     const videoId = requiredString(args, "videoId", "yt/playlist/targets");
-    const root = await innertubeJson(
-      "playlist/get_add_to_playlist",
-      { "videoIds": [videoId], "excludeWatchLater": false },
-      hostLogger(args, "yt/playlist/targets"),
-    );
-    const playlists: WirePlaylistTarget[] = [];
-    walk(root, (k, v) => {
-      if (k !== "playlistAddToOptionRenderer" || !isObj(v)) return;
-      const playlistId = asString(v["playlistId"]);
-      const title = textOf(v["title"]);
-      if (playlistId === undefined || title === undefined) return true;
-      const target: WirePlaylistTarget = { "playlistId": playlistId, "title": title };
-      const privacy = asString(v["privacy"]);
-      if (privacy !== undefined) target["privacy"] = privacy;
-      if (v["containsSelectedVideos"] === "ALL") target["containsVideo"] = true;
-      playlists.push(target);
-      return true;
+    await writeJson(out, {
+      "playlists": await playlistTargets(videoId, hostLogger(args, "yt/playlist/targets")),
     });
-    await writeJson(out, { "playlists": playlists });
   }),
 );
 
@@ -97,7 +103,21 @@ onAccept(
   }),
 );
 
-// {"token"} -> {}. `token` is a video item's removeToken.
+/** Whether the viewer's playlist holds the video; null when YouTube doesn't list the playlist. */
+async function holdsVideo(
+  playlistId: string,
+  videoId: string,
+  log?: JsLogger,
+): Promise<boolean | null> {
+  for (const target of await playlistTargets(videoId, log)) {
+    if (target["playlistId"] === playlistId) return target["containsVideo"] === true;
+  }
+  return null;
+}
+
+// {"token"} -> {"left"?: {"playlistId", "videoId"}}. `token` is a video item's removeToken. An accepted edit is
+// not proof: YouTube is asked whether the playlist still holds the video, and a copy left (the song was in it
+// twice, or the edit didn't take) is removed by its video id. "left" then tells the host to look again shortly.
 onAccept(
   "yt/playlist/remove",
   commandHandler(async (src, out) => {
@@ -105,19 +125,45 @@ onAccept(
     const token = requiredString(args, "token", "yt/playlist/remove");
     const body =
       token.indexOf(REMOVE_TOKEN_PREFIX) === 0 ? token.slice(REMOVE_TOKEN_PREFIX.length) : "";
-    const cut = body.indexOf(":");
-    if (cut <= 0 || cut === body.length - 1) {
+    const [playlistId, setVideoId, videoId] = body.split(":");
+    if (!playlistId || !setVideoId || !videoId) {
       throw JsEngineErrorImpl.parse("yt/playlist/remove bad token " + token);
     }
+    const log = hostLogger(args, "yt/playlist/remove");
     const root = await innertubeJson(
       "browse/edit_playlist",
       {
-        "playlistId": body.slice(0, cut),
-        "actions": [{ "action": "ACTION_REMOVE_VIDEO", "setVideoId": body.slice(cut + 1) }],
+        "playlistId": playlistId,
+        "actions": [{ "action": "ACTION_REMOVE_VIDEO", "setVideoId": setVideoId }],
       },
-      hostLogger(args, "yt/playlist/remove"),
+      log,
     );
     requireSucceeded(root, "edit_playlist", "E20111");
+    const accepted = asString(root["status"]) !== undefined;
+    let held: boolean | null;
+    try {
+      held = await holdsVideo(playlistId, videoId, log);
+    } catch (e) {
+      // The edit itself went through; only the look failed.
+      if (!accepted) throw e;
+      held = null;
+    }
+    if (held === null && !accepted) {
+      throw new JsEngineErrorImpl("edit_playlist answered without a status", "E20178");
+    }
+    if (held === true) {
+      // Refused when the look was merely early and nothing is left: the host's next look tells.
+      await innertubeJson(
+        "browse/edit_playlist",
+        {
+          "playlistId": playlistId,
+          "actions": [{ "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": videoId }],
+        },
+        log,
+      ).catch(() => undefined);
+      await writeJson(out, { "left": { "playlistId": playlistId, "videoId": videoId } });
+      return;
+    }
     await writeJson(out, {});
   }),
 );

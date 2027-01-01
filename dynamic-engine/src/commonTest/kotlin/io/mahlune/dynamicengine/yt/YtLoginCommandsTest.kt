@@ -5,6 +5,7 @@ import io.mahlune.dynamicengine.DynamicEngineManager
 import io.mahlune.dynamicengine.EngineError
 import io.mahlune.dynamicengine.FakeHttpClient
 import io.mahlune.dynamicengine.embeddedEngineJsSource
+import io.mahlune.dynamicengine.readAll
 import kmphttp.CookieJar
 import kmphttp.InMemoryCookieJar
 import kmphttp.Request
@@ -107,6 +108,48 @@ class YtLoginCommandsTest {
         assertEquals("sign_in", assertFailsWith<EngineError> { m.playlistTargets("dQw4w9WgXcQ") }.code)
         assertEquals("sign_in", assertFailsWith<EngineError> { m.addToPlaylist("PL1", "dQw4w9WgXcQ") }.code)
         assertEquals(INVITE_REFUSED_CODE, assertFailsWith<EngineError> { m.joinPlaylist("PL1", "t") }.code)
+    }
+
+    /** Removes a song from PL1, which holds it [copies] times; [editsWork] false: YouTube accepts edits and does nothing. */
+    private suspend fun removeSong(copies: Int, editsWork: Boolean = true, status: String = "STATUS_SUCCEEDED", listed: Boolean = true): List<String> {
+        var left = copies
+        val edits = mutableListOf<String>()
+        val m = manager(signedInJar()) { request ->
+            val url = request.url.toString()
+            if (url.contains("edit_playlist")) {
+                val sent = request.body!!.readAll().decodeToString()
+                edits += sent
+                if (editsWork) left = if (sent.contains("ACTION_REMOVE_VIDEO_BY_VIDEO_ID")) 0 else left - 1
+                jsonResponse(if (status.isEmpty()) "{}" else """{"status":"$status"}""").build(request)
+            } else {
+                check(url.contains("get_add_to_playlist")) { url }
+                val held = if (left > 0) "ALL" else "NONE"
+                val id = if (listed) "PL1" else "PL2"
+                jsonResponse(
+                    """{"contents":[{"playlistAddToOptionRenderer":{"playlistId":"$id","title":{"simpleText":"Mine"},"containsSelectedVideos":"$held"}}]}""",
+                ).build(request)
+            }
+        }
+        m.removeFromPlaylist("yplrm1:PL1:SETID1:dQw4w9WgXcQ")
+        return edits
+    }
+
+    @Test
+    fun aRemovedSongIsGoneWithEveryCopy() = runTest {
+        val once = removeSong(copies = 1).single()
+        assertTrue(once.contains("\"setVideoId\":\"SETID1\"") && once.contains("\"playlistId\":\"PL1\""), once)
+        val twice = removeSong(copies = 2)
+        assertEquals(2, twice.size)
+        assertTrue(twice[1].contains("\"removedVideoId\":\"dQw4w9WgXcQ\""), twice[1])
+        // Someone else's shared playlist is not in the viewer's own list: YouTube's word has to do.
+        assertEquals(1, removeSong(copies = 1, listed = false).size)
+    }
+
+    @Test
+    fun aSongYouTubeKeepsIsNotSaidToBeRemoved() = runTest {
+        assertEquals("E20178", assertFailsWith<EngineError> { removeSong(copies = 1, editsWork = false) }.code)
+        assertEquals("E20178", assertFailsWith<EngineError> { removeSong(copies = 1, status = "", listed = false) }.code)
+        assertEquals("E20111", assertFailsWith<EngineError> { removeSong(copies = 1, status = "STATUS_FAILED") }.code)
     }
 
     @Test

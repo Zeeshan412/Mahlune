@@ -16,6 +16,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import okio.FileSystem
+import okio.Path.Companion.toPath
+import okio.buffer
+import okio.use
 import platform.AVFoundation.AVAssetTrack
 import platform.AVFoundation.AVMediaCharacteristicAudible
 import platform.AVFoundation.AVMediaCharacteristicLegible
@@ -24,9 +28,13 @@ import platform.AVFoundation.AVMediaSelectionOption
 import platform.AVFoundation.AVMediaTypeVideo
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
+import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
+import platform.AVFoundation.AVPlayerItemFailedToPlayToEndTimeErrorKey
+import platform.AVFoundation.AVPlayerItemFailedToPlayToEndTimeNotification
 import platform.AVFoundation.AVPlayerItemStatusFailed
 import platform.AVFoundation.AVPlayerItemStatusUnknown
 import platform.AVFoundation.AVPlayerItemTrack
+import platform.AVFoundation.AVURLAsset
 import platform.AVFoundation.asset
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.currentMediaSelection
@@ -45,6 +53,7 @@ import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.AVFoundation.seekToTime
 import platform.AVFoundation.selectMediaOption
 import platform.AVFoundation.selectedMediaOptionInMediaSelectionGroup
+import platform.AVFoundation.setForwardPlaybackEndTime
 import platform.AVFoundation.setRate
 import platform.AVFoundation.setVolume
 import platform.AVFoundation.status
@@ -56,18 +65,20 @@ import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
+import platform.darwin.NSObjectProtocol
 
 /**
  * AVFoundation `AVPlayer` backend — one implementation for iOS and macOS.
  *
  * Per the `LocalPlayer` contract the caller drives it on the main thread; `AVPlayer` is itself
  * thread-safe, so the internal readiness poll + position ticker run on a background dispatcher.
- * Readiness and end-of-file are detected by polling `AVPlayerItem.status` and comparing the
- * play-head to the duration, so nothing here depends on the host app's run loop delivering KVO/
- * notification callbacks (the module must work inside plain test processes too).
+ * Readiness is detected by polling `AVPlayerItem.status`. The end is AVFoundation's own notice, as a
+ * file can stop short of the length it states; comparing the play-head to the length stands in where
+ * the notice never comes (the module must work inside plain test processes too).
  */
 @OptIn(ExperimentalForeignApi::class)
 internal class AppleLocalPlayer(
@@ -98,6 +109,16 @@ internal class AppleLocalPlayer(
     private var videoHidden = false
     private var released = false
     private var preferVideoQuality = VideoQualityState.AUTO
+
+    /** The current item's end and failure notices. */
+    private var endObservers: List<NSObjectProtocol> = emptyList()
+
+    /** The current item's true length where AVFoundation overstates it. */
+    private var trueLengthMs: Long? = null
+
+    /** Where the play-head stood still without being paused, and for how many ticks. */
+    private var stillAtMs = -1L
+    private var stillTicks = 0
 
     /** The last-applied config; [setConfig] diffs against it so only changed fields re-touch AVPlayer. */
     private var appliedConfig = PlaybackConfig()
@@ -138,6 +159,9 @@ internal class AppleLocalPlayer(
         player.setVolume(config.volume.coerceIn(0f, 1f))
         applyAudioFx(config)
         val item = AVPlayerItem(uRL = url)
+        trueLengthMs = null
+        stillTicks = 0
+        observeEnd(item)
         player.replaceCurrentItemWithPlayerItem(item)
         surface?.setVisible(true)
         _status.update {
@@ -167,7 +191,14 @@ internal class AppleLocalPlayer(
             return
         }
 
-        val durationMs = item.duration.toMillisOrUnknown()
+        val realMs = item.fragmentedLength()
+        val statedMs = item.duration.toMillisOrUnknown()
+        if (player.currentItem != item) return
+        if (realMs != null && (statedMs <= 0L || statedMs > realMs + OVERSTATED_MS)) {
+            trueLengthMs = realMs
+            item.setForwardPlaybackEndTime(cmTime(realMs))
+        }
+        val durationMs = lengthMs(item)
         if (startPositionMs > 0L) player.seekToTime(cmTime(startPositionMs))
         audioFx.attach(item)
         applyAudioOnly()
@@ -207,6 +238,7 @@ internal class AppleLocalPlayer(
     override fun stop() {
         if (released) return
         player.pause()
+        forgetEnd()
         player.replaceCurrentItemWithPlayerItem(null)
         _progress.value = Progress()
         _status.update { it.copy(state = PlaybackState.Idle) }
@@ -366,6 +398,7 @@ internal class AppleLocalPlayer(
         if (released) return
         released = true
         player.pause()
+        forgetEnd()
         player.replaceCurrentItemWithPlayerItem(null)
         surface?.setVisible(false)
         surface?.release()
@@ -385,22 +418,63 @@ internal class AppleLocalPlayer(
         val st = _status.value
         if (st.state !is PlaybackState.Prepared) return
         val posMs = player.currentTime().toMillisOrUnknown().coerceAtLeast(0L)
-        val prevDur = _progress.value.durationMs
-        val durMs = if (prevDur > 0L) prevDur else item.duration.toMillisOrUnknown()
-        val ended = durMs > 0L && posMs >= durMs - END_EPSILON_MS && player.rate == 0f && st.playWhenReady
-        if (ended && appliedConfig.loop) {
-            player.seekToTime(cmTime(0L))
-            player.setRate(desiredSpeed)
-            _progress.update { it.copy(positionMs = 0L, durationMs = durMs) }
-        } else {
-            _progress.update { it.copy(positionMs = if (ended) durMs else posMs, durationMs = durMs) }
-            if (ended) {
-                _status.update { it.copy(state = PlaybackState.Prepared(false, buffering = false, ended = true)) }
-            }
-        }
+        val durMs = lengthMs(item)
+        val halted = player.rate == 0f && st.playWhenReady && durMs > 0L
+        stillTicks = if (halted && posMs == stillAtMs) stillTicks + 1 else 0
+        stillAtMs = posMs
+        val ended = halted && (posMs >= durMs - END_EPSILON_MS || (stillTicks >= STILL_TICKS && posMs >= durMs - END_STILL_MS))
+        _progress.update { it.copy(positionMs = if (ended) durMs else posMs, durationMs = durMs) }
+        if (ended) finish(item)
         if (!audioOnly) {
             val vs = item.videoSize()
             if (vs != null && vs != st.videoSize) _status.update { it.copy(videoSize = vs) }
+        }
+    }
+
+    /** The length as AVFoundation has it by now (it can correct a first estimate), unless it overstates it. */
+    private fun lengthMs(item: AVPlayerItem): Long {
+        trueLengthMs?.let { return it }
+        val now = item.duration.toMillisOrUnknown()
+        return if (now > 0L) now else _progress.value.durationMs
+    }
+
+    private fun observeEnd(item: AVPlayerItem) {
+        forgetEnd()
+        val center = NSNotificationCenter.defaultCenter
+        endObservers = listOf(
+            center.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, item, null) { _ -> finish(item) },
+            center.addObserverForName(AVPlayerItemFailedToPlayToEndTimeNotification, item, null) { note ->
+                if (!released && player.currentItem == item) {
+                    fail("E60003", note?.userInfo?.get(AVPlayerItemFailedToPlayToEndTimeErrorKey)?.toString() ?: "stopped before the end")
+                }
+            },
+        )
+    }
+
+    private fun forgetEnd() {
+        endObservers.forEach { NSNotificationCenter.defaultCenter.removeObserver(it) }
+        endObservers = emptyList()
+    }
+
+    /** [item] played to its end: starts over, or ends. Told more than once, and maybe late: a newer item is left alone. */
+    private fun finish(item: AVPlayerItem) {
+        if (released || player.currentItem != item) return
+        val now = _status.value.state as? PlaybackState.Prepared ?: return
+        if (!now.playWhenReady || now.buffering || now.ended) return
+        stillTicks = 0
+        if (appliedConfig.loop) {
+            player.seekToTime(cmTime(0L))
+            player.setRate(desiredSpeed)
+            _progress.update { it.copy(positionMs = 0L) }
+            return
+        }
+        _status.update {
+            val state = it.state as? PlaybackState.Prepared
+            if (state == null || !state.playWhenReady || state.buffering || player.currentItem != item) {
+                it
+            } else {
+                it.copy(state = PlaybackState.Prepared(false, buffering = false, ended = true))
+            }
         }
     }
 
@@ -431,11 +505,26 @@ internal class AppleLocalPlayer(
         const val LOAD_TIMEOUT_MS = 15_000L
         const val TICK_MS = 200L
         const val END_EPSILON_MS = 120L
+
+        /** Halted this near the end for a second: the sound was over sooner than the file says. */
+        const val END_STILL_MS = 3_000L
+        const val STILL_TICKS = 5
+        const val OVERSTATED_MS = 1_000L
     }
 }
 
 @OptIn(ExperimentalForeignApi::class)
 private fun cmTime(ms: Long) = CMTimeMakeWithSeconds(ms / 1000.0, preferredTimescale = 1000)
+
+/** [fragmentedLengthMs] of the item's file; null too when it can't be read. */
+private fun AVPlayerItem.fragmentedLength(): Long? {
+    val path = (asset as? AVURLAsset)?.URL?.takeIf { it.isFileURL() }?.path ?: return null
+    return try {
+        FileSystem.SYSTEM.source(path.toPath()).buffer().use(::fragmentedLengthMs)
+    } catch (_: okio.IOException) {
+        null
+    }
+}
 
 /** Natural video dimensions of the item, or null if it has no visible video (audio-only file). */
 @OptIn(ExperimentalForeignApi::class)

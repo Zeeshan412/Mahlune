@@ -3,6 +3,9 @@ package io.mahlune.download
 import okio.Buffer
 import okio.BufferedSink
 import okio.BufferedSource
+import okio.FileSystem
+import okio.Path
+import okio.use
 
 /**
  * Header repair for a raw YouTube audio stream saved as `.m4a`. The stream is a fragmented MP4 whose `moov`
@@ -10,12 +13,12 @@ import okio.BufferedSource
  * length, so the song would end in as much silence. With the `moov` durations zeroed, as the format has
  * it for fragmented files, only the fragments count. No box changes size, so every offset stays valid.
  */
-internal object FragmentedMp4 {
+object FragmentedMp4 {
     private const val MAX_MOOV_BYTES = 4L * 1024 * 1024
     private val CONTAINERS = setOf("trak", "mdia", "edts")
 
     /** Copies [source] to [sink] with the durations cleared; a file that isn't a fragmented MP4 is copied as is. */
-    fun clearMoovDurations(source: BufferedSource, sink: BufferedSink) {
+    internal fun clearMoovDurations(source: BufferedSource, sink: BufferedSink) {
         while (source.request(8)) {
             val header = source.peek()
             val size = header.readInt().toLong() and 0xFFFFFFFFL
@@ -29,6 +32,34 @@ internal object FragmentedMp4 {
             sink.write(source, size)
         }
         sink.writeAll(source)
+    }
+
+    /** [clearMoovDurations] on a file saved without it, in place. False when there was nothing to repair. */
+    fun repair(fileSystem: FileSystem, file: Path): Boolean = fileSystem.openReadWrite(file, mustExist = true).use { handle ->
+        var at = 0L
+        val end = handle.size()
+        while (at + 8 <= end) {
+            val header = Buffer()
+            if (handle.read(at, header, 8) < 8) break
+            val size = header.readInt().toLong() and 0xFFFFFFFFL
+            val type = header.readUtf8(4)
+            if (size !in 8..MAX_MOOV_BYTES || at + size > end || type == "moof" || type == "mdat") break
+            if (type == "moov") {
+                val saved = ByteArray(size.toInt())
+                var read = 0
+                while (read < saved.size) {
+                    val n = handle.read(at + read, saved, read, saved.size - read)
+                    if (n <= 0) return@use false
+                    read += n
+                }
+                val cleared = cleared(saved.copyOf())
+                if (cleared.contentEquals(saved)) return@use false
+                handle.write(at, cleared, 0, cleared.size)
+                return@use true
+            }
+            at += size
+        }
+        false
     }
 
     private fun cleared(moov: ByteArray): ByteArray {

@@ -109,6 +109,7 @@ fun connectIosMediaSession(
         val seconds = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime ?: 0.0
         scope.launch { transport.seekTo((seconds * 1000.0).toLong()) }
     }
+    UIApplication.sharedApplication.beginReceivingRemoteControlEvents()
     logger?.log(Logger.Level.INFO, "MPRemoteCommandCenter hooked")
 
     scope.launch {
