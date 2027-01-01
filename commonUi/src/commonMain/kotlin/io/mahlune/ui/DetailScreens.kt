@@ -129,8 +129,10 @@ class PlaylistSession(
         val token = item.removeToken ?: return
         scope.launch {
             removeResult = try {
-                graph.engines.removeFromPlaylist(token, log)
-                // Every copy of the song went with it.
+                // Every copy of the song goes with it.
+                val rows = (feed.pager.state.value as? Pager.State.Ready)?.sections.orEmpty().flatMap { it.items }
+                val copies = rows.filter { it.id == item.id }.mapNotNull { it.removeToken }
+                graph.engines.removeFromPlaylist(token, copies, log)
                 feed.pager.removeItems { it.removeToken != null && it.id == item.id }
                 Result.success(item)
             } catch (error: CancellationException) {

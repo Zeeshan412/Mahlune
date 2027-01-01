@@ -1,9 +1,8 @@
 package io.mahlune.dynamicengine.yt
 
 import io.mahlune.dynamicengine.DynamicEngineManager
-import io.mahlune.dynamicengine.EngineError
 import kmpcommon.log.Logger
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 
 /** One of the signed-in viewer's own playlists, as the add-to-playlist picker lists it. */
 data class YtPlaylistTarget(
@@ -45,27 +44,29 @@ suspend fun DynamicEngineManager.addToPlaylist(playlistId: String, videoId: Stri
     }
 }
 
-/** Remove a video, every copy of it, from the viewer's playlist through its [YtFeedItem.removeToken]. Returns only once
- *  YouTube no longer lists it there; fails with [STILL_IN_PLAYLIST_CODE] when it stays. */
-suspend fun DynamicEngineManager.removeFromPlaylist(removeToken: String, logger: Logger? = null) {
-    val (playlistId, videoId) = use { engine ->
+/** Remove a video, every copy of it, from the viewer's playlist through its [YtFeedItem.removeToken]. [copies] are the
+ *  tokens of its other rows, if any. None of them comes back from [extractPlaylistDetail] afterwards: YouTube can serve
+ *  the old list for a while. */
+suspend fun DynamicEngineManager.removeFromPlaylist(
+    removeToken: String,
+    copies: Collection<String> = emptyList(),
+    logger: Logger? = null,
+) {
+    use { engine ->
         engine.jsonCommand(
             "yt/playlist/remove",
             log = logger.cmd("removeFromPlaylist"),
             writeFields = { w -> w.name("token").value(removeToken) },
-        ) { readLeftInPlaylist(it) }
-    } ?: return
-    repeat(REMOVAL_LOOKS) {
-        delay(REMOVAL_LOOK_AFTER_MS)
-        val held = playlistTargets(videoId, logger).any { it.playlistId == playlistId && it.containsVideo }
-        if (!held) return
+        ) { it.skipValue() }
     }
-    throw EngineError.Technical(STILL_IN_PLAYLIST_CODE, "the playlist still holds the video", null, null, null, null)
+    removedFromPlaylists.update { it + removeToken + copies }
 }
 
-private const val STILL_IN_PLAYLIST_CODE = "E20178"
-private const val REMOVAL_LOOKS = 3
-private const val REMOVAL_LOOK_AFTER_MS = 700L
+/** This page without the rows [removed] names by their [YtFeedItem.removeToken]. A song added again gets a new token. */
+internal fun YtFeedPage.withoutRemoved(removed: Set<String>): YtFeedPage {
+    if (removed.isEmpty() || sections.none { s -> s.items.any { it.removeToken in removed } }) return this
+    return copy(sections = sections.map { s -> s.copy(items = s.items.filterNot { it.removeToken in removed }) })
+}
 
 /** Create a playlist named [title] ([privacy] one of [YtPlaylistTarget.PUBLIC]…) holding [videoIds];
  *  returns its id. */

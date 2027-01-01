@@ -133,7 +133,7 @@ suspend fun DynamicEngineManager.extractPlaylistDetail(
 ) { w ->
     w.name("url").value(url)
     w.optionalField("continuation", continuation)
-}
+}.withoutRemoved(removedFromPlaylists.value)
 
 /** A channel detail page. [url] is an engine-composed "/channel/…" app link (an item's, a tab's, or
  *  a shelf CTA's), passed back verbatim — same contract as [extractPlaylistDetail]. */

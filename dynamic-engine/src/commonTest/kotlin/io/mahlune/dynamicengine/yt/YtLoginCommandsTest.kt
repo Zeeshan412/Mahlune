@@ -110,46 +110,69 @@ class YtLoginCommandsTest {
         assertEquals(INVITE_REFUSED_CODE, assertFailsWith<EngineError> { m.joinPlaylist("PL1", "t") }.code)
     }
 
-    /** Removes a song from PL1, which holds it [copies] times; [editsWork] false: YouTube accepts edits and does nothing. */
-    private suspend fun removeSong(copies: Int, editsWork: Boolean = true, status: String = "STATUS_SUCCEEDED", listed: Boolean = true): List<String> {
+    /** Removes a song from PL1, which holds it [copies] times, and returns the edits sent. [gone]: its entry was removed
+     *  before. [listSays]: YouTube's add-to-playlist list, which can be late. */
+    private suspend fun removeSong(
+        copies: Int,
+        gone: Boolean = false,
+        status: String = "STATUS_SUCCEEDED",
+        listSays: String = "ALL",
+        statusCode: Int = 400,
+    ): List<String> {
         var left = copies
         val edits = mutableListOf<String>()
         val m = manager(signedInJar()) { request ->
-            val url = request.url.toString()
-            if (url.contains("edit_playlist")) {
+            if (request.url.toString().contains("edit_playlist")) {
                 val sent = request.body!!.readAll().decodeToString()
                 edits += sent
-                if (editsWork) left = if (sent.contains("ACTION_REMOVE_VIDEO_BY_VIDEO_ID")) 0 else left - 1
-                jsonResponse(if (status.isEmpty()) "{}" else """{"status":"$status"}""").build(request)
+                val byId = sent.contains("ACTION_REMOVE_VIDEO_BY_VIDEO_ID")
+                if (left == 0 || (gone && !byId)) {
+                    CannedResponse(status = statusCode, headers = listOf("Content-Type" to "application/json"), chunks = listOf("{}".encodeToByteArray())).build(request)
+                } else {
+                    left = if (byId) 0 else left - 1
+                    jsonResponse(if (status.isEmpty()) "{}" else """{"status":"$status"}""").build(request)
+                }
             } else {
-                check(url.contains("get_add_to_playlist")) { url }
-                val held = if (left > 0) "ALL" else "NONE"
-                val id = if (listed) "PL1" else "PL2"
                 jsonResponse(
-                    """{"contents":[{"playlistAddToOptionRenderer":{"playlistId":"$id","title":{"simpleText":"Mine"},"containsSelectedVideos":"$held"}}]}""",
+                    """{"contents":[{"playlistAddToOptionRenderer":{"playlistId":"PL1","title":{"simpleText":"Mine"},"containsSelectedVideos":"$listSays"}}]}""",
                 ).build(request)
             }
         }
         m.removeFromPlaylist("yplrm1:PL1:SETID1:dQw4w9WgXcQ")
+        assertEquals(0, left)
         return edits
     }
 
     @Test
-    fun aRemovedSongIsGoneWithEveryCopy() = runTest {
-        val once = removeSong(copies = 1).single()
-        assertTrue(once.contains("\"setVideoId\":\"SETID1\"") && once.contains("\"playlistId\":\"PL1\""), once)
-        val twice = removeSong(copies = 2)
-        assertEquals(2, twice.size)
-        assertTrue(twice[1].contains("\"removedVideoId\":\"dQw4w9WgXcQ\""), twice[1])
-        // Someone else's shared playlist is not in the viewer's own list: YouTube's word has to do.
-        assertEquals(1, removeSong(copies = 1, listed = false).size)
+    fun aRemovedSongIsGoneWithEveryCopyWhateverTheLateListSays() = runTest {
+        for (copies in 1..2) {
+            val edits = removeSong(copies)
+            assertEquals(2, edits.size)
+            assertTrue(edits[0].contains("\"setVideoId\":\"SETID1\"") && edits[0].contains("\"playlistId\":\"PL1\""), edits[0])
+            assertTrue(edits[1].contains("\"removedVideoId\":\"dQw4w9WgXcQ\""), edits[1])
+        }
+    }
+
+    @Test
+    fun aSongAlreadyRemovedElsewhereCountsAsRemoved() = runTest {
+        removeSong(copies = 0, gone = true, listSays = "NONE")
+        removeSong(copies = 1, gone = true)
     }
 
     @Test
     fun aSongYouTubeKeepsIsNotSaidToBeRemoved() = runTest {
-        assertEquals("E20178", assertFailsWith<EngineError> { removeSong(copies = 1, editsWork = false) }.code)
-        assertEquals("E20178", assertFailsWith<EngineError> { removeSong(copies = 1, status = "", listed = false) }.code)
+        assertEquals("E20140", assertFailsWith<EngineError> { removeSong(copies = 0) }.code)
+        assertEquals("E20178", assertFailsWith<EngineError> { removeSong(copies = 1, status = "") }.code)
         assertEquals("E20111", assertFailsWith<EngineError> { removeSong(copies = 1, status = "STATUS_FAILED") }.code)
+        assertEquals("sign_in", assertFailsWith<EngineError> { removeSong(copies = 0, statusCode = 401, listSays = "NONE") }.code)
+    }
+
+    @Test
+    fun aRemovedRowStaysOutOfAnOldListButTheSongCanBeAddedAgain() {
+        fun row(token: String?) = YtFeedItem(kind = YtFeedItem.KIND_VIDEO, id = "x", title = "Song", removeToken = token)
+        val page = YtFeedPage(listOf(YtSection(items = listOf(row("a"), row("b"), row(null)))))
+        assertEquals(listOf("b", null), page.withoutRemoved(setOf("a")).sections.single().items.map { it.removeToken })
+        assertEquals(page, page.withoutRemoved(emptySet()))
     }
 
     @Test

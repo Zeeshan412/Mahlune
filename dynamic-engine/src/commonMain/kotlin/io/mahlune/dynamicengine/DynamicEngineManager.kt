@@ -83,6 +83,9 @@ class DynamicEngineManager(
      *  is a cue to ask [io.mahlune.dynamicengine.yt.ytLoginStatus] again; the count itself means nothing. */
     val signInCleared: StateFlow<Int> = _signInCleared.asStateFlow()
 
+    /** Remove tokens of the playlist rows removed since the app started. */
+    internal val removedFromPlaylists = MutableStateFlow<Set<String>>(emptySet())
+
     private val stintLog = logger?.fork("engine-stint")
     private val mgrLog = logger?.fork("engine-manager")
 

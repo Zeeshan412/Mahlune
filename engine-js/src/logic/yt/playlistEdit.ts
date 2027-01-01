@@ -115,9 +115,9 @@ async function holdsVideo(
   return null;
 }
 
-// {"token"} -> {"left"?: {"playlistId", "videoId"}}. `token` is a video item's removeToken. An accepted edit is
-// not proof: YouTube is asked whether the playlist still holds the video, and a copy left (the song was in it
-// twice, or the edit didn't take) is removed by its video id. "left" then tells the host to look again shortly.
+// {"token"} -> {}. `token` is a video item's removeToken. YouTube's word on the edit is the answer: its
+// add-to-playlist list goes on naming a removed video for seconds, so that list never turns a success into a
+// failure. Other copies of the video go by its id; YouTube refuses that when none is left.
 onAccept(
   "yt/playlist/remove",
   commandHandler(async (src, out) => {
@@ -130,39 +130,38 @@ onAccept(
       throw JsEngineErrorImpl.parse("yt/playlist/remove bad token " + token);
     }
     const log = hostLogger(args, "yt/playlist/remove");
-    const root = await innertubeJson(
-      "browse/edit_playlist",
-      {
-        "playlistId": playlistId,
-        "actions": [{ "action": "ACTION_REMOVE_VIDEO", "setVideoId": setVideoId }],
-      },
-      log,
-    );
-    requireSucceeded(root, "edit_playlist", "E20111");
-    const accepted = asString(root["status"]) !== undefined;
-    let held: boolean | null;
-    try {
-      held = await holdsVideo(playlistId, videoId, log);
-    } catch (e) {
-      // The edit itself went through; only the look failed.
-      if (!accepted) throw e;
-      held = null;
-    }
-    if (held === null && !accepted) {
-      throw new JsEngineErrorImpl("edit_playlist answered without a status", "E20178");
-    }
-    if (held === true) {
-      // Refused when the look was merely early and nothing is left: the host's next look tells.
-      await innertubeJson(
+    /** Whether YouTube said the edit succeeded; false when it answered without a status. */
+    const edit = async (action: Record<string, unknown>): Promise<boolean> => {
+      const root = await innertubeJson(
         "browse/edit_playlist",
-        {
-          "playlistId": playlistId,
-          "actions": [{ "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": videoId }],
-        },
+        { "playlistId": playlistId, "actions": [action] },
         log,
-      ).catch(() => undefined);
-      await writeJson(out, { "left": { "playlistId": playlistId, "videoId": videoId } });
-      return;
+      );
+      requireSucceeded(root, "edit_playlist", "E20111");
+      return asString(root["status"]) !== undefined;
+    };
+
+    // YouTube's refusal of an entry or a video the playlist doesn't have: removed elsewhere, or a moment ago.
+    const refused = (e: unknown): e is JsEngineErrorImpl =>
+      e instanceof JsEngineErrorImpl && (e.code === "E20140" || e.code === "E20111");
+
+    let removed = false;
+    let failure = new JsEngineErrorImpl("edit_playlist answered without a status", "E20178");
+    try {
+      removed = await edit({ "action": "ACTION_REMOVE_VIDEO", "setVideoId": setVideoId });
+    } catch (e) {
+      if (!refused(e)) throw e;
+      failure = e;
+    }
+    const copies = await edit({
+      "action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID",
+      "removedVideoId": videoId,
+    }).catch((e: unknown) => {
+      if (!refused(e)) throw e;
+      return false;
+    });
+    if (!removed && !copies && (await holdsVideo(playlistId, videoId, log)) !== false) {
+      throw failure;
     }
     await writeJson(out, {});
   }),
