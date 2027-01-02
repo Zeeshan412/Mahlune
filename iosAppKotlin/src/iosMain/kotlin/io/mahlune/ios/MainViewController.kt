@@ -33,6 +33,7 @@ import io.mahlune.imageloader.networkFetcher
 import io.mahlune.logstore.DbLogger
 import io.mahlune.logstore.LogStore
 import io.mahlune.logstore.nativeLogDatabaseDriver
+import io.mahlune.mahluneaccount.HttpMahluneAccountApi
 import io.mahlune.mediastore.BetterMediaStore
 import io.mahlune.mediastore.mediaStoreNativeDriver
 import io.mahlune.mse.MseVideoSurface
@@ -54,10 +55,10 @@ import io.mahlune.ui.App
 import io.mahlune.ui.AppGraph
 import io.mahlune.ui.AppHttpClients
 import io.mahlune.ui.CatalogueScreen
+import io.mahlune.ui.InterruptedDownloads
 import io.mahlune.ui.LrclibLyrics
 import io.mahlune.ui.SideStoreUpdates
 import io.mahlune.ui.YmixClients
-import io.mahlune.ui.InterruptedDownloads
 import io.mahlune.ui.YtEngineSabrSpecResolver
 import io.mahlune.ui.bundleConfig
 import io.mahlune.ui.downloadLocationFolder
@@ -68,8 +69,10 @@ import io.mahlune.ui.playhistory.playHistoryNativeDriver
 import io.mahlune.ui.sponsorblock.SqliteSponsorBlockStore
 import io.mahlune.ui.sponsorblock.sponsorBlockNativeDriver
 import io.mahlune.ui.startupFailedMessage
+import io.mahlune.ui.toLocalMedia
+import io.mahlune.ui.vocals.PartsPlayer
+import io.mahlune.ui.vocals.VocalSplits
 import io.mahlune.ymix.HttpYmixApi
-import io.mahlune.mahluneaccount.HttpMahluneAccountApi
 import io.mahlune.ytmedia.YOUTUBE_USER_AGENT
 import io.mahlune.ytmedia.cache.DiskMediaBlobCache
 import io.mahlune.ytmedia.cache.MediaCache
@@ -338,9 +341,18 @@ private suspend fun buildIosGraph(container: UIView): AppGraph {
             backgroundScope.launch { settings.put(AppSettings.lastLoadedPlayerJsVer, version) }
         },
     )
+    val vocalsDir = dataDir.resolve("vocals")
+    val vocals = if (!IosVocalEngine.available) {
+        null
+    } else {
+        VocalSplits(
+            IosVocalEngine(http.engine, dataDir.resolve("vocal-model"), FileSystem.SYSTEM, rootLogger.fork("vocals")),
+            vocalsDir, FileSystem.SYSTEM, backgroundScope, rootLogger.fork("vocals"),
+        ).also { it.start() }
+    }
     val player = createPlayer(
         PlayerEngines(
-            local = { createLocalPlayer(LocalPlayerContext(container)) },
+            local = { createLocalPlayer(LocalPlayerContext(container)).let { own -> vocals?.let { PartsPlayer(own, it) } ?: own } },
             youtube = { msePlayer },
             beforePlay = { IosSoundInterruptions.current?.beforePlay() },
         ),
@@ -400,7 +412,11 @@ private suspend fun buildIosGraph(container: UIView): AppGraph {
         sponsorBlockStore = SqliteSponsorBlockStore(sponsorBlockNativeDriver()),
         scanLibraryFolder = { onProgress -> library.importFiles(onProgress) },
         rescanLibrary = { folderUri, onProgress -> library.rescan(folderUri, onProgress) },
-        deleteFromDisk = { item -> library.delete(item) },
+        deleteFromDisk = { item ->
+            library.delete(item)
+            vocals?.remove(item.toLocalMedia())
+        },
+        vocals = vocals,
         imageLoader = imageLoader,
         settings = settings,
         appVersion = appVersionName,

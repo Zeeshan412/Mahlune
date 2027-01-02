@@ -246,6 +246,8 @@ class AppGraph(
     val updates: AppUpdates? = null,
     /** Finds a song's lyrics; null leaves the player a web search. */
     val lyrics: LyricsSource? = null,
+    /** Splits saved songs into music and vocals; null where this device can't. */
+    val vocals: io.mahlune.ui.vocals.VocalSplits? = null,
     /** The Mahlune service's latest config (flags, links); null without a service client. */
     val remoteConfig: SharedFlow<RemoteConfigData>? = null,
     /** The legacy Premium its buyers keep: on Android, the "Support Development" app is installed. */

@@ -168,11 +168,11 @@ internal class AppleLocalPlayer(
             it.copy(state = PlaybackState.Prepared(playWhenReady, buffering = true, ended = false))
         }
         _progress.value = Progress(positionMs = startPositionMs)
-        scope.launch { finalizeLoad(item, uri, startPositionMs, playWhenReady) }
+        scope.launch { finalizeLoad(item, uri, startPositionMs) }
     }
 
     /** Poll the item to readiness (AVPlayer prepares asynchronously) and finalize, or surface an error. */
-    private suspend fun finalizeLoad(item: AVPlayerItem, uri: String, startPositionMs: Long, playWhenReady: Boolean) {
+    private suspend fun finalizeLoad(item: AVPlayerItem, uri: String, startPositionMs: Long) {
         val deadlineIterations = LOAD_TIMEOUT_MS / POLL_MS
         var i = 0L
         while (item.status == AVPlayerItemStatusUnknown) {
@@ -211,7 +211,8 @@ internal class AppleLocalPlayer(
             )
         }
         populateTracks(item)
-        if (playWhenReady) play()
+        // As it is now: it may have been paused, or started, while it loaded.
+        if (_status.value.playWhenReady) play()
     }
 
     override fun play() {

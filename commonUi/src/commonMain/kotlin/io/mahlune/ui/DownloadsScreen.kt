@@ -127,12 +127,16 @@ import io.mahlune.ui.resources.playback_retry_later
 import io.mahlune.ui.resources.playback_sign_in_required
 import io.mahlune.ui.resources.playback_unavailable
 import io.mahlune.ui.resources.retry
+import io.mahlune.ui.resources.vocals_split
+import io.mahlune.ui.resources.vocals_started
 import io.mahlune.ui.strings.StringResource
 import io.mahlune.ui.strings.pluralStringResource
 import io.mahlune.ui.strings.stringArrayResource
 import io.mahlune.ui.strings.stringResource
+import io.mahlune.ui.vocals.SplitState
 import kmpcommon.log.Logger
 import kmpcommon.uri.Uri
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -151,7 +155,6 @@ import projectcommon.error.Playability
 import projectcommon.error.errorCode
 import projectcommon.error.playabilityOf
 import projectcommon.log.captureUnlessEnvironmental
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * The Download Manager: a status filter chip row over one flat adaptive grid (one column on a phone,
@@ -759,6 +762,7 @@ private class CompletedFileActions(
     val addToPlaylist: (() -> Unit)?,
     val share: (() -> Unit)?,
     val rename: (() -> Unit)?,
+    val splitVocals: (() -> Unit)?,
     val deleteFile: (() -> Unit)?,
 )
 
@@ -790,11 +794,26 @@ private fun completedFileActions(graph: AppGraph, task: DownloadTask, service: D
     val item = libraryItem
     val share = LocalShareYoutube.current
     val canRename = graph.fileRenaming != null && task.fileUri != null && task.state == DownloadState.COMPLETED
-    return remember(item, songActions, share, canRename, onRename, service, task) {
+    val splits = graph.vocals
+    val splitStates = splits?.states?.collectAsStateWithLifecycle()?.value.orEmpty()
+    val snackbar = LocalSnackbar.current
+    val splitStarted = stringResource(Res.string.vocals_started)
+    val song = remember(item) { item?.toLocalMedia() }
+    val splitState = if (splits != null && song != null) splitStates[splits.key(song)] else null
+    val canSplit = splits != null && song != null && (splitState == null || splitState == SplitState.Failed)
+    return remember(item, songActions, share, canRename, onRename, service, task, canSplit, snackbar) {
         CompletedFileActions(
             addToPlaylist = if (item != null && songActions != null) ({ songActions.addToPlaylist(item) }) else null,
             share = share?.let { { it(YtFeedItem.KIND_VIDEO, task.videoId) } },
             rename = if (canRename) onRename else null,
+            splitVocals = if (canSplit && splits != null && song != null) {
+                {
+                    splits.split(song)
+                    snackbar(splitStarted)
+                }
+            } else {
+                null
+            },
             deleteFile = if (item != null && songActions?.canDelete == true) {
                 { songActions.requestDelete(item) { service.remove(task.id) } }
             } else {
@@ -958,6 +977,7 @@ private fun actionsFor(
                 val revealLabel = LocalRevealInFileManager.current?.label
                 if (onRevealFolder != null && revealLabel != null) add(stringResource(revealLabel) to onRevealFolder)
                 fileActions.rename?.let { add(stringResource(Res.string.menu_rename) to it) }
+                fileActions.splitVocals?.let { add(stringResource(Res.string.vocals_split) to it) }
                 fileActions.share?.let { add(stringResource(Res.string.cd_share) to it) }
                 add(stringResource(Res.string.menu_remove) to { service.remove(task.id) })
                 fileActions.deleteFile?.let { add(stringResource(Res.string.menu_remove_from_disk) to it) }

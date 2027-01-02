@@ -39,5 +39,6 @@ It includes these components:
 | JetBrains Runtime API | Apache-2.0 | Desktop | https://github.com/JetBrains/JetBrainsRuntimeApi |
 | sqlite-jdbc (Xerial) | Apache-2.0 | Desktop | https://github.com/xerial/sqlite-jdbc |
 | Java Native Access (JNA) | Apache-2.0 / LGPL-2.1+ | Desktop | https://github.com/java-native-access/jna |
+| UVR MDX-NET Voc FT (Kimberley Jensen, Anjok07), Core ML version by gyoom; fetched by the app on first use | MIT | iOS | https://huggingface.co/gyoom/UVR-MDX-CoreML |
 | normalize (Doist) | MIT | iOS | https://github.com/Doist/doistx-normalize |
 | Public Suffix List | MPL-2.0 | iOS | https://publicsuffix.org |

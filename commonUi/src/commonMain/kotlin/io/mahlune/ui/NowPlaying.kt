@@ -283,6 +283,7 @@ import io.mahlune.ui.resources.yt_playlist_queue_empty
 import io.mahlune.ui.sponsorblock.SponsorBlockState
 import io.mahlune.ui.strings.StringResource
 import io.mahlune.ui.strings.stringResource
+import io.mahlune.ui.vocals.VocalsAction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -1174,7 +1175,8 @@ private fun StageControls(graph: AppGraph, coordinator: PlaybackCoordinator, pag
         MediaLtr { MusicTransport(coordinator.transport, status.showsPause()) }
         (rememberSystemVolume() ?: if (desktopLayoutHole) rememberPlayerVolume(player) else null)?.let { VolumeBar(it) }
         Row(
-            Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 6.dp, bottom = 10.dp),
+            // One button more on a device that splits songs: the narrowest phone still holds them all.
+            Modifier.fillMaxWidth().padding(horizontal = if (graph.vocals != null) 16.dp else 28.dp).padding(top = 6.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1188,6 +1190,7 @@ private fun StageControls(graph: AppGraph, coordinator: PlaybackCoordinator, pag
                 }
             }
             EqualizerAction(coordinator, tint, iconSize = 24.dp, hitSize = 44.dp)
+            graph.vocals?.let { splits -> if (current != null) VocalsAction(splits, graph.localPlayer, current, tint, iconSize = 24.dp, hitSize = 44.dp) }
             rememberRoutePicker()?.let { picker ->
                 ActionIcon(
                     if (picker.airPlay) StageIcons.AirPlay else Icons.Rounded.Speaker,
