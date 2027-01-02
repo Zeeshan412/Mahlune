@@ -70,12 +70,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - variant: as-now
-            props: ''
-          - variant: heap-3g
-            props: 'org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8'
-          - variant: release-cache
-            props: "kotlin.native.binary.enableReleaseBinaryCache=true\nkotlin.internal.native.enableReleaseBinaryCache=true"
+          - variant: heap-5g
+            props: 'org.gradle.jvmargs=-Xmx5g -Dfile.encoding=UTF-8'
+          - variant: heap-5g-parallel-gc
+            props: 'org.gradle.jvmargs=-Xmx5g -XX:+UseParallelGC -Dfile.encoding=UTF-8'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -110,7 +108,7 @@ jobs:
         working-directory: app/iosApp
         run: |
           set -o pipefail
-          (while true; do
+          (set +e +o pipefail; while true; do
             echo "== $(date -u +%T) $(sysctl -n vm.swapusage)"
             vm_stat | grep -E 'Pages free|compressor|Swapouts|Swapins' | tr -s ' ' | tr '\n' ';'; echo
             ps -Ao rss,pcpu,time,comm -m | head -4
@@ -119,7 +117,7 @@ jobs:
             sleep 30
           done) > "$RUNNER_TEMP/memory.log" 2>&1 &
           m=$!
-          trap 'kill $m' EXIT
+          trap 'kill $m 2>/dev/null || true' EXIT
           xcodebuild -project iosApp.xcodeproj -target iosApp -configuration Release \
             -sdk iphoneos -arch arm64 build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | tee "$RUNNER_TEMP/build.log"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

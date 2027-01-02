@@ -51,7 +51,6 @@ kotlin {
         binaries.framework {
             baseName = "MahluneApp"
             isStatic = false
-            freeCompilerArgs += "-Xprofile-phases"
             linkerOpts("-framework", "MediaPlayer")
             linkerOpts("-framework", "LocalAuthentication")
             linkerOpts("-framework", "CallKit")
