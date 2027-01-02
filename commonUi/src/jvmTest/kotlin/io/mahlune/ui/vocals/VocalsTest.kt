@@ -1,6 +1,10 @@
 package io.mahlune.ui.vocals
 
 import io.mahlune.player.PlayableItem
+import kotlin.test.assertNull
+import java.lang.reflect.Proxy
+import io.mahlune.player.PlaybackConfig
+import io.mahlune.player.LocalPlayer
 import kmpcommon.log.Crumb
 import kmpcommon.log.CrumbLogger
 import kmpcommon.log.Logger
@@ -160,20 +164,61 @@ class VocalsTest {
 
     private suspend fun VocalSplits.until(state: SplitState?) = states.first { it[key(song)] == state }
 
+    private class Deck : LocalPlayer by (Proxy.newProxyInstance(LocalPlayer::class.java.classLoader, arrayOf(LocalPlayer::class.java)) { _, _, _ -> null } as LocalPlayer) {
+        val loads = mutableListOf<PlayableItem.LocalMedia>()
+        var mix: Pair<Float, Float>? = null
+        override fun load(source: PlayableItem.LocalMedia, startPositionMs: Long, playWhenReady: Boolean, config: PlaybackConfig) {
+            loads += source
+        }
+        override fun setPartsMix(music: Float, vocals: Float) {
+            mix = music to vocals
+        }
+    }
+
     @Test
-    fun theChosenPartPlaysOnceTheSongIsSplit() = splitting { root, _, make ->
+    fun theSliderTurnsOnePartDown() {
+        assertEquals(1f to 1f, loudness(0f))
+        assertEquals(1f to 0f, loudness(-1f))
+        assertEquals(0f to 1f, loudness(1f))
+        assertEquals(1f to 0.25f, loudness(-0.5f))
+        assertEquals(listOf(-1f, 0f, 0f, 1f), listOf(0.01f, 0.47f, 0.53f, 0.99f).map(::mixAt))
+        assertEquals(-0.5f, mixAt(0.25f))
+    }
+
+    @Test
+    fun bothPartsPlayOnceOneIsTurnedDown() = splitting { root, _, make ->
         val splits = make()
-        splits.choose(song, SongPart.Music)
-        assertEquals(song.uri, splits.uri(song))
+        val deck = Deck()
+        val player = PartsPlayer(deck, splits)
+        fun load() = player.load(song, 0, true, PlaybackConfig())
+        // Not split yet: the song's own file, whatever the slider says.
+        assertFalse(splits.mix(song, -1f))
+        load()
+        assertNull(deck.loads.last().parts)
         splits.split(song)
         splits.until(SplitState.Ready)
-        assertTrue(splits.uri(song).endsWith("music.m4a"))
-        splits.choose(song, SongPart.Vocals)
-        assertTrue(splits.uri(song).endsWith("vocals.m4a"))
+        // Split, and nothing turned down: its own file still.
+        splits.mix(song, 0f)
+        load()
+        assertEquals(song, deck.loads.last())
+        assertFalse(splits.mix(song, -0.5f))
+        load()
+        val parts = deck.loads.last().parts!!
+        assertTrue(parts.musicUri.endsWith("music.m4a") && parts.vocalsUri.endsWith("vocals.m4a"))
+        assertEquals(1f to 0.25f, deck.mix)
+        // From here on the slider is heard without another load, back to the middle too.
+        assertTrue(splits.mix(song, 1f))
+        assertEquals(0f to 1f, deck.mix)
+        assertTrue(splits.mix(song, 0f))
+        assertEquals(1f to 1f, deck.mix)
+        // Another song's slider does not touch what plays.
+        val other = song.copy(videoId = "other")
+        assertFalse(splits.mix(other, -1f))
+        assertEquals(1f to 1f, deck.mix)
         // The app starts again: the split is still known, and the whole song plays.
         val again = make().also { it.start() }
         again.until(SplitState.Ready)
-        assertEquals(song.uri, again.uri(song))
+        assertNull(again.parts(song))
         // A renamed download is the same song.
         assertEquals(again.key(song), again.key(song.copy(uri = "file:///Documents/Downloads/Other.m4a")))
         again.remove(song)

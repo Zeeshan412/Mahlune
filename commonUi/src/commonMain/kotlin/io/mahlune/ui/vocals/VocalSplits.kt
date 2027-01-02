@@ -22,8 +22,15 @@ import okio.FileSystem
 import okio.Path
 import kotlin.time.TimeSource
 
-/** What of a split song plays. */
-enum class SongPart { Full, Music, Vocals }
+/**
+ * How loud the music and the vocals are for a slider's place: 0 is the whole song, towards -1 the vocals fade out, towards
+ * 1 the music does.
+ */
+internal fun loudness(mix: Float): Pair<Float, Float> {
+    // Squared: the ear hears an even fade.
+    fun left(away: Float) = (1f - away.coerceIn(0f, 1f)).let { it * it }
+    return left(mix) to left(-mix)
+}
 
 /** How far a song's split is; a song nobody asked to split has none. */
 sealed interface SplitState {
@@ -49,7 +56,7 @@ interface VocalEngine {
     suspend fun split(uri: String, music: Path, vocals: Path, onProgress: (Float) -> Unit)
 }
 
-/** The saved songs that were split into music and vocals, and which part of each plays. Its functions are called on the main thread. */
+/** The saved songs that were split into music and vocals, and how much of each is heard. Its functions are called on the main thread. */
 class VocalSplits(
     private val engine: VocalEngine,
     private val directory: Path,
@@ -60,8 +67,13 @@ class VocalSplits(
     private val _states = MutableStateFlow<Map<String, SplitState>>(emptyMap())
     val states: StateFlow<Map<String, SplitState>> = _states.asStateFlow()
 
-    private val _parts = MutableStateFlow<Map<String, SongPart>>(emptyMap())
-    val parts: StateFlow<Map<String, SongPart>> = _parts.asStateFlow()
+    private val _mixes = MutableStateFlow<Map<String, Float>>(emptyMap())
+
+    /** Where each song's slider stands, as [loudness] takes it; 0 for a song that is not here. */
+    val mixes: StateFlow<Map<String, Float>> = _mixes.asStateFlow()
+
+    /** Plays the songs; told of a mix that changes under the one it plays. */
+    internal var player: PartsPlayer? = null
 
     private val jobs = mutableMapOf<String, Job>()
     private val oneAtATime = Mutex()
@@ -70,7 +82,7 @@ class VocalSplits(
     fun start() {
         scope.launch(Dispatchers.IO) {
             val ready = fileSystem.listOrNull(directory).orEmpty().filter { folder ->
-                val whole = SongPart.entries.all { it == SongPart.Full || fileSystem.exists(folder / it.fileName()) }
+                val whole = PARTS.all { fileSystem.exists(folder / fileName(it)) }
                 if (!whole && folder.name !in _states.value) fileSystem.deleteRecursively(folder)
                 whole
             }
@@ -98,8 +110,8 @@ class VocalSplits(
                     val music = folder / "music.part.${engine.fileType}"
                     val vocals = folder / "vocals.part.${engine.fileType}"
                     engine.split(item.uri, music, vocals) { set(key, SplitState.Splitting(it)) }
-                    fileSystem.atomicMove(music, folder / SongPart.Music.fileName())
-                    fileSystem.atomicMove(vocals, folder / SongPart.Vocals.fileName())
+                    fileSystem.atomicMove(music, folder / fileName(MUSIC))
+                    fileSystem.atomicMove(vocals, folder / fileName(VOCALS))
                     log.info("split a song of ${item.durationMs?.div(1000)} s in ${started.elapsedNow().inWholeSeconds} s")
                 }
                 set(key, SplitState.Ready)
@@ -118,7 +130,7 @@ class VocalSplits(
     /** Stops the split of [item], or deletes its parts. The whole song is not touched. */
     fun remove(item: PlayableItem.LocalMedia) {
         val key = key(item)
-        _parts.update { it - key }
+        _mixes.update { it - key }
         val job = jobs.remove(key)
         if (job?.isActive == true) {
             job.cancel()
@@ -128,27 +140,56 @@ class VocalSplits(
         scope.launch(Dispatchers.IO) { fileSystem.deleteRecursively(directory / key) }
     }
 
-    /** What plays of [item] from its next load on. */
-    fun choose(item: PlayableItem.LocalMedia, part: SongPart) = _parts.update { it + (key(item) to part) }
-
-    /** The file to play for [item]: the chosen part's, or its own. */
-    internal fun uri(item: PlayableItem.LocalMedia): String {
+    /** Sets what is heard of [item]. False when it has to be loaded anew for that: its own file plays, not its parts. */
+    fun mix(item: PlayableItem.LocalMedia, mix: Float): Boolean {
         val key = key(item)
-        val part = _parts.value[key] ?: SongPart.Full
-        if (part == SongPart.Full || _states.value[key] != SplitState.Ready) return item.uri
-        val file = directory / key / part.fileName()
-        return if (fileSystem.exists(file)) file.toString() else item.uri
+        _mixes.update { if (mix == 0f) it - key else it + (key to mix) }
+        return player?.mix(key, mix) ?: false
+    }
+
+    /** The parts to play for [item]; null while its own file does, which sounds best, as long as nothing is turned down. */
+    internal fun parts(item: PlayableItem.LocalMedia): PlayableItem.LocalMedia.SongParts? {
+        val key = key(item)
+        if (key !in _mixes.value || _states.value[key] != SplitState.Ready) return null
+        val (music, vocals) = PARTS.map { directory / key / fileName(it) }
+        if (!fileSystem.exists(music) || !fileSystem.exists(vocals)) return null
+        return PlayableItem.LocalMedia.SongParts(music.toString(), vocals.toString())
     }
 
     private fun set(key: String, state: SplitState) = _states.update { it + (key to state) }
 
-    private fun SongPart.fileName() = "${name.lowercase()}.${engine.fileType}"
+    private fun fileName(part: String) = "$part.${engine.fileType}"
+
+    private companion object {
+        const val MUSIC = "music"
+        const val VOCALS = "vocals"
+        val PARTS = listOf(MUSIC, VOCALS)
+    }
 }
 
-/** Plays the chosen part of a split song in place of the song's own file; everything else is [player]'s. */
+/** Plays a split song's two parts together once one of them is turned down; everything else is [player]'s. */
 class PartsPlayer(private val player: LocalPlayer, private val splits: VocalSplits) : LocalPlayer by player {
-    override fun load(source: PlayableItem.LocalMedia, startPositionMs: Long, playWhenReady: Boolean, config: PlaybackConfig) =
-        player.load(source.copy(uri = splits.uri(source)), startPositionMs, playWhenReady, config)
+    /** The split song loaded as its two parts. */
+    private var loaded: String? = null
 
-    override fun preload(source: PlayableItem.LocalMedia?) = player.preload(source?.let { it.copy(uri = splits.uri(it)) })
+    init {
+        splits.player = this
+    }
+
+    override fun load(source: PlayableItem.LocalMedia, startPositionMs: Long, playWhenReady: Boolean, config: PlaybackConfig) {
+        val parts = splits.parts(source)
+        val key = splits.key(source)
+        loaded = key.takeIf { parts != null }
+        if (parts != null) mix(key, splits.mixes.value[key] ?: 0f)
+        player.load(source.copy(parts = parts), startPositionMs, playWhenReady, config)
+    }
+
+    override fun preload(source: PlayableItem.LocalMedia?) = player.preload(source?.let { it.copy(parts = splits.parts(it)) })
+
+    internal fun mix(key: String, mix: Float): Boolean {
+        if (key != loaded) return false
+        val (music, vocals) = loudness(mix)
+        player.setPartsMix(music, vocals)
+        return true
+    }
 }

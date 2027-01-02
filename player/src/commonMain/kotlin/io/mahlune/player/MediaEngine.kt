@@ -45,7 +45,12 @@ sealed interface PlayableItem {
         /** dB from the file's measured loudness to its target; null when unmeasured. */
         val loudnessGainDb: Double? = null,
         override val videoId: String? = null,
+        /** The song split in two, to play in place of [uri]; set on the way to the engine only. */
+        val parts: SongParts? = null,
     ) : PlayableItem {
+        /** Two files that together are the song, mixed by [LocalPlayer.setPartsMix]. */
+        data class SongParts(val musicUri: String, val vocalsUri: String)
+
         /** YouTube's rule, softened: loud files come down toward the target, quiet ones are never raised. */
         override val loudnessScale: Float
             get() = loudnessGainDb?.let { softenedLoudnessGain(10.0.pow(minOf(it, 0.0) / 20).toFloat()) } ?: 1f

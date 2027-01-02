@@ -845,11 +845,13 @@
     <string name="download_other_format">Download in another format</string>
     <string name="vocals_title">Vocals and music</string>
     <string name="vocals_split">Split vocals</string>
-    <string name="vocals_split_hint">Makes a music only and a vocals only version. Keep Mahlune open until it is done.</string>
+    <string name="vocals_split_hint">Lets you turn down the vocals or the music with a slider. Keep Mahlune open until it is done.</string>
     <string name="vocals_split_first">Downloads a 33 MB helper the first time.</string>
     <string name="vocals_full">Full song</string>
     <string name="vocals_music">Music only</string>
     <string name="vocals_voice">Vocals only</string>
+    <string name="vocals_level">Vocals %1$d%</string>
+    <string name="vocals_music_level">Music %1$d%</string>
     <string name="vocals_waiting">Waiting for another song</string>
     <string name="vocals_getting">Getting the helper… %1$d%</string>
     <string name="vocals_splitting">Splitting… %1$d%</string>

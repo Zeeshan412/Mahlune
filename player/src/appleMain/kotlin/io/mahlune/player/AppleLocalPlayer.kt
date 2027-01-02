@@ -25,7 +25,9 @@ import platform.AVFoundation.AVMediaCharacteristicAudible
 import platform.AVFoundation.AVMediaCharacteristicLegible
 import platform.AVFoundation.AVMediaSelectionGroup
 import platform.AVFoundation.AVMediaSelectionOption
+import platform.AVFoundation.AVMediaTypeAudio
 import platform.AVFoundation.AVMediaTypeVideo
+import platform.AVFoundation.AVMutableComposition
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
@@ -35,6 +37,7 @@ import platform.AVFoundation.AVPlayerItemStatusFailed
 import platform.AVFoundation.AVPlayerItemStatusUnknown
 import platform.AVFoundation.AVPlayerItemTrack
 import platform.AVFoundation.AVURLAsset
+import platform.AVFoundation.addMutableTrackWithMediaType
 import platform.AVFoundation.asset
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.currentMediaSelection
@@ -63,6 +66,7 @@ import platform.AVFoundation.volume
 import platform.CoreMedia.CMTime
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMakeWithSeconds
+import platform.CoreMedia.CMTimeRangeMake
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSNotificationCenter
@@ -158,7 +162,8 @@ internal class AppleLocalPlayer(
         desiredSpeed = config.speed.coerceAtLeast(0.01f)
         player.setVolume(config.volume.coerceIn(0f, 1f))
         applyAudioFx(config)
-        val item = AVPlayerItem(uRL = url)
+        val parts = source.parts?.let(::partsItem)
+        val item = parts ?: AVPlayerItem(uRL = url)
         trueLengthMs = null
         stillTicks = 0
         observeEnd(item)
@@ -168,11 +173,15 @@ internal class AppleLocalPlayer(
             it.copy(state = PlaybackState.Prepared(playWhenReady, buffering = true, ended = false))
         }
         _progress.value = Progress(positionMs = startPositionMs)
-        scope.launch { finalizeLoad(item, uri, startPositionMs) }
+        scope.launch { finalizeLoad(item, uri, startPositionMs, split = parts != null) }
+    }
+
+    override fun setPartsMix(music: Float, vocals: Float) {
+        if (!released) audioFx.mix(music, vocals)
     }
 
     /** Poll the item to readiness (AVPlayer prepares asynchronously) and finalize, or surface an error. */
-    private suspend fun finalizeLoad(item: AVPlayerItem, uri: String, startPositionMs: Long) {
+    private suspend fun finalizeLoad(item: AVPlayerItem, uri: String, startPositionMs: Long, split: Boolean) {
         val deadlineIterations = LOAD_TIMEOUT_MS / POLL_MS
         var i = 0L
         while (item.status == AVPlayerItemStatusUnknown) {
@@ -200,7 +209,7 @@ internal class AppleLocalPlayer(
         }
         val durationMs = lengthMs(item)
         if (startPositionMs > 0L) player.seekToTime(cmTime(startPositionMs))
-        audioFx.attach(item)
+        audioFx.attach(item, split)
         applyAudioOnly()
         _progress.value = Progress(positionMs = startPositionMs, durationMs = durationMs)
         _status.update {
@@ -512,6 +521,19 @@ internal class AppleLocalPlayer(
         const val STILL_TICKS = 5
         const val OVERSTATED_MS = 1_000L
     }
+}
+
+/** Both parts as one item, in step: the music as track 1, the vocals as track 2. Null when a file is not there to play. */
+@OptIn(ExperimentalForeignApi::class)
+private fun partsItem(parts: PlayableItem.LocalMedia.SongParts): AVPlayerItem? {
+    val both = AVMutableComposition()
+    listOf(parts.musicUri, parts.vocalsUri).forEachIndexed { index, uri ->
+        val asset = AVURLAsset(uRL = uri.toNsUrl() ?: return null, options = null)
+        val sound = asset.tracksWithMediaType(AVMediaTypeAudio).firstOrNull() as? AVAssetTrack ?: return null
+        val track = both.addMutableTrackWithMediaType(AVMediaTypeAudio, preferredTrackID = index + 1) ?: return null
+        if (!track.insertTimeRange(CMTimeRangeMake(cmTime(0L), asset.duration), ofTrack = sound, atTime = cmTime(0L), error = null)) return null
+    }
+    return AVPlayerItem(asset = both)
 }
 
 @OptIn(ExperimentalForeignApi::class)

@@ -4,11 +4,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
@@ -75,7 +78,7 @@ class VocalsMenuTest {
     }
 
     @Test
-    fun aSongIsSplitAndItsMusicChosen() = withPlayer(
+    fun aSongIsSplitAndItsVocalsTurnedDown() = withPlayer(
         PlayableItem.LocalMedia("file:///m/song.m4a", title = "Let Her Go", artist = "Passenger", videoId = "abcdefghijk"),
     ) { splits, song ->
         val button = onNodeWithActionLabel("Vocals and music")
@@ -98,14 +101,31 @@ class VocalsMenuTest {
         picture("ready")
         onNodeWithText("Music only").performClick()
         waitForIdle()
-        assertEquals(SongPart.Music, splits.parts.value[splits.key(song)])
-        assertTrue(splits.uri(song).endsWith("music.m4a"))
-        button.performClick()
-        waitForIdle()
+        fun mix() = splits.mixes.value[splits.key(song)] ?: 0f
+        assertEquals(-1f, mix())
+        assertTrue(splits.parts(song)!!.musicUri.endsWith("music.m4a"))
         picture("music")
+        // Dragged, and heard before the finger is lifted.
+        val slider = onNode(hasText("Vocals and music, ", substring = true))
+        slider.performTouchInput {
+            down(centerLeft)
+            moveTo(Offset(width * 0.1f, centerY))
+            moveTo(Offset(width * 0.25f, centerY))
+        }
+        waitForIdle()
+        assertEquals(-0.5f, mix(), 0.02f)
+        onNodeWithText("Vocals 50%").assertExists()
+        picture("half")
+        slider.performTouchInput { moveTo(Offset(width * 0.52f, centerY)); up() }
+        waitForIdle()
+        assertEquals(0f, mix())
+        onNodeWithText("Vocals only").performClick()
+        waitForIdle()
+        assertEquals(1f, mix())
+        picture("vocals")
         onNodeWithText("Delete the split").performClick()
         waitUntil(timeoutMillis = 5_000) { splits.key(song) !in splits.states.value }
-        assertEquals(song.uri, splits.uri(song))
+        assertEquals(null, splits.parts(song))
     }
 
     private fun withPlayer(song: PlayableItem.LocalMedia, test: ComposeUiTest.(VocalSplits, PlayableItem.LocalMedia) -> Unit) {

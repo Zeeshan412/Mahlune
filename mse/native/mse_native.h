@@ -36,11 +36,14 @@ void mse_host_set_virtualizer(void *h, float width);
 void mse_host_set_preamp(void *h, float db);
 void mse_host_set_video_hidden(void *h, int hidden);
 /* The equalizer for local files in AVPlayer (Apple only): one handle, attached to each AVPlayerItem once ready.
- * [mse_local_fx_attach] returns 0 when the item has no audio track to tap; it then plays without the equalizer. */
+ * [mse_local_fx_attach] returns 0 when the item has no audio track to tap; it then plays without the equalizer.
+ * With [parts] the item holds a split song, its music as track 1 and its vocals as track 2, each as loud as
+ * [mse_local_fx_mix] says, also while it plays. */
 void *mse_local_fx_create(void);
 void mse_local_fx_destroy(void *h);
 void mse_local_fx_set(void *h, const float *bands_db, float bass_db, float width, float preamp_db);
-int mse_local_fx_attach(void *h, void *av_player_item);
+void mse_local_fx_mix(void *h, float music, float vocals);
+int mse_local_fx_attach(void *h, void *av_player_item, int parts);
 int mse_host_pcm_levels(void *h, float *out, int n);
 int mse_host_pcm_wave(void *h, float *out, int n);
 

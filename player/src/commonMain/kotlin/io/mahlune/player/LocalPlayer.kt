@@ -18,4 +18,7 @@ interface LocalPlayer :
     AudioTrackSelectable {
     /** Extra caption tracks (YouTube timedtext for a downloaded file, etc.). Default ignores. */
     fun injectCaptionTracks(tracks: List<InjectedCaptionTrack>) {}
+
+    /** How loud the music and the vocals of an item with [PlayableItem.LocalMedia.parts] are, 0 to 1 each, also while it plays. */
+    fun setPartsMix(music: Float, vocals: Float) {}
 }

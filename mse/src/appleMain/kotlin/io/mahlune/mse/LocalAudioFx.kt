@@ -3,6 +3,7 @@ package io.mahlune.mse
 import io.mahlune.mse.cinterop.mse_local_fx_attach
 import io.mahlune.mse.cinterop.mse_local_fx_create
 import io.mahlune.mse.cinterop.mse_local_fx_destroy
+import io.mahlune.mse.cinterop.mse_local_fx_mix
 import io.mahlune.mse.cinterop.mse_local_fx_set
 import kotlinx.cinterop.COpaque
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -23,9 +24,15 @@ class LocalAudioFx {
         bands.usePinned { mse_local_fx_set(handle, it.addressOf(0), bassDb, width, preampDb) }
     }
 
-    /** Runs [item]'s audio through the effect. False when it has no audio track to tap. */
-    fun attach(item: AVPlayerItem): Boolean =
-        handle != null && mse_local_fx_attach(handle, interpretCPointer<COpaque>(item.objcPtr())) != 0
+    /** How loud the two parts of a split song are, 0 to 1 each; takes effect while it plays. */
+    fun mix(music: Float, vocals: Float) = mse_local_fx_mix(handle, music, vocals)
+
+    /**
+     * Runs [item]'s audio through the effect. False when it has no audio track to tap. With [parts] the item is a split
+     * song: track 1 its music, track 2 its vocals, as loud as [mix] says.
+     */
+    fun attach(item: AVPlayerItem, parts: Boolean = false): Boolean =
+        handle != null && mse_local_fx_attach(handle, interpretCPointer<COpaque>(item.objcPtr()), if (parts) 1 else 0) != 0
 
     fun release() {
         mse_local_fx_destroy(handle)
