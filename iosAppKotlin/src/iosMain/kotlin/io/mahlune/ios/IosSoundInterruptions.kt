@@ -51,11 +51,8 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.create
 import platform.Foundation.timeIntervalSince1970
-import platform.MediaPlayer.MPNowPlayingInfoCenter
-import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
-import platform.UIKit.UIApplicationState
 import platform.UIKit.UIApplicationWillResignActiveNotification
 import platform.darwin.NSObject
 
@@ -88,40 +85,16 @@ internal class IosSoundInterruptions(
     /** iOS took the sound session away, or would not give it back. */
     private var lost = false
 
-    /** The app was behind another or a locked screen since the session was last taken anew. */
-    private var wasAway = false
-
     /**
      * iOS shows the lock screen's and Dynamic Island's player only for an app whose sound starts in an ordinary music
      * session: one that starts in the mixed session of [stayAwake], or in one iOS has taken away, plays without it.
      * An intact session is left alone, as taking it again could cut off a call that the music plays quietly under.
      */
     fun beforePlay() {
-        if (silence == null && hasMusicSession()) {
-            renewIfAway()
-            return
-        }
+        if (silence == null && hasMusicSession()) return
         silence?.stop()
         silence = null
         takeSound()
-    }
-
-    /**
-     * iOS can stop showing an app as its player while the app's music goes on, tells it nothing, and never shows it
-     * again until its next start. So the first song started on returning to the app signs it up as at that start: the
-     * session given back and taken anew, in the one moment nothing sounds. Never beside a call, nor behind a locked
-     * screen, where iOS may refuse the session. While another app still sounds, ours is taken over it without the
-     * giving back: that app is then the phone's player, and would stay it.
-     */
-    private fun renewIfAway() {
-        val app = UIApplication.sharedApplication
-        if (!wasAway || app.applicationState != UIApplicationState.UIApplicationStateActive) return
-        if (player.status.value.state.isPlaying() || !policy.undisturbed) return
-        wasAway = false
-        if (!session.otherAudioPlaying) session.setActive(false, error = null)
-        takeSound()
-        log.debug { "signed up again ${describe()}" }
-        IosMediaCard.renew?.invoke(true)
     }
 
     /**
@@ -148,12 +121,7 @@ internal class IosSoundInterruptions(
         }
     }
 
-    private fun PlaybackStatus.sounds(): Boolean {
-        val now = state
-        return now is PlaybackState.Prepared && now.playWhenReady && !now.buffering && !now.ended
-    }
-
-    private fun describe() = "card=${MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo?.size ?: 0} category=${session.category} options=${session.categoryOptions} lost=$lost silence=${silence != null} " +
+    private fun describe() = "card=${IosMediaCard.describe?.invoke()} category=${session.category} options=${session.categoryOptions} lost=$lost silence=${silence != null} " +
         "others=${session.otherAudioPlaying} hint=${session.secondaryAudioShouldBeSilencedHint} playing=${player.status.value.state.isPlaying()}"
 
     /** What iOS does around the app, for the log; the card is told again each time, as iOS may have dropped it. */
@@ -191,12 +159,12 @@ internal class IosSoundInterruptions(
             if (gone && onSpeaker) policy.onHeadphonesGone()
         }
         observeApp(UIApplicationWillResignActiveNotification, "leaving")
-        observeApp(UIApplicationDidEnterBackgroundNotification, "behind") {
-            wasAway = true
-            claim("behind")
-        }
+        observeApp(UIApplicationDidEnterBackgroundNotification, "behind") { claim("behind") }
         observeApp(UIApplicationDidBecomeActiveNotification, "back")
-        observeApp(AVAudioSessionMediaServicesWereResetNotification, "iOS restarted its sound") { takeSound() }
+        observeApp(AVAudioSessionMediaServicesWereResetNotification, "iOS restarted its sound") {
+            takeSound()
+            IosMediaCard.renew?.invoke(true)
+        }
         scope.launch { player.status.map { it.showsPause() }.distinctUntilChanged().collect { policy.onPlaying(it) } }
         scope.launch { watchOtherSound() }
         scope.launch { claimOnceSounding() }
@@ -274,11 +242,17 @@ internal class IosSoundInterruptions(
     }
 }
 
-/** One second of 8 kHz mono silence. */
+/** A song is heard, not loading, paused or over. */
+internal fun PlaybackStatus.sounds(): Boolean {
+    val now = state
+    return now is PlaybackState.Prepared && now.playWhenReady && !now.buffering && !now.ended
+}
+
+/** 8 kHz mono silence. */
 @OptIn(ExperimentalForeignApi::class)
-internal fun silentWav(): NSData {
+internal fun silentWav(seconds: Int = 1): NSData {
     val rate = 8_000
-    val data = rate * 2
+    val data = rate * 2 * seconds
     val wav = ByteArray(44 + data)
     fun text(at: Int, value: String) = value.encodeToByteArray().copyInto(wav, at)
     fun number(at: Int, value: Int, bytes: Int) = repeat(bytes) { wav[at + it] = (value shr (8 * it)).toByte() }

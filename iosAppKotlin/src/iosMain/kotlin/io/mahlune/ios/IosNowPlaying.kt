@@ -20,6 +20,8 @@ import platform.CoreGraphics.CGImageGetHeight
 import platform.CoreGraphics.CGImageGetWidth
 import platform.CoreGraphics.CGImageRelease
 import platform.CoreGraphics.CGRectMake
+import platform.AVFoundation.rate
+import platform.Foundation.NSClassFromString
 import platform.Foundation.NSDate
 import platform.Foundation.NSNumber
 import platform.Foundation.timeIntervalSince1970
@@ -35,6 +37,7 @@ import platform.MediaPlayer.MPNowPlayingInfoPropertyPlaybackRate
 import platform.MediaPlayer.MPNowPlayingPlaybackStatePaused
 import platform.MediaPlayer.MPNowPlayingPlaybackStatePlaying
 import platform.MediaPlayer.MPNowPlayingPlaybackStateStopped
+import platform.MediaPlayer.MPNowPlayingSession
 import platform.MediaPlayer.MPRemoteCommand
 import platform.MediaPlayer.MPRemoteCommandCenter
 import platform.MediaPlayer.MPRemoteCommandEvent
@@ -46,8 +49,11 @@ import platform.UIKit.beginReceivingRemoteControlEvents
 
 /** Signs the app up as the phone's player again: see [IosSoundInterruptions]. Main thread. */
 internal object IosMediaCard {
-    /** Shows the song anew; [fresh] also takes the old card down first. Null until there is a player. */
+    /** Shows the song anew; [fresh] also signs up anew, after iOS restarted its sound. Null until there is a player. */
     var renew: ((fresh: Boolean) -> Unit)? = null
+
+    /** For the log. */
+    var describe: (() -> String)? = null
 }
 
 /**
@@ -55,28 +61,25 @@ internal object IosMediaCard {
  * lock screen, Control Center, headset buttons. Does not touch AVAudioSession — that stays
  * `.playback` so background audio keeps running. Skip and seek go through [transport]; they are disabled
  * while [liveLocked], and one that arrives anyway is refused.
+ *
+ * From iOS 16 the card belongs to a session of its own ([MPNowPlayingSession]), held by [silence] for as long as the app
+ * lives. Without one iOS guesses from the sound whose card to show, and could drop ours between two streamed songs.
  */
 @OptIn(ExperimentalForeignApi::class)
-fun connectIosMediaSession(
+internal fun connectIosMediaSession(
     player: Player,
     transport: PlayerTransport,
     scope: CoroutineScope,
     liveLocked: StateFlow<Boolean>,
+    silence: IosSilentPlayer,
     logger: Logger? = null,
     imageLoader: ImageLoader? = null,
 ) {
-    val commands = MPRemoteCommandCenter.sharedCommandCenter()
-    commands.playCommand.setEnabled(true)
-    commands.pauseCommand.setEnabled(true)
-    commands.togglePlayPauseCommand.setEnabled(true)
-    val transportCommands = listOf(
-        commands.nextTrackCommand,
-        commands.previousTrackCommand,
-        commands.changePlaybackPositionCommand,
-    )
-    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-        liveLocked.collect { locked -> transportCommands.forEach { it.setEnabled(!locked) } }
-    }
+    var session: MPNowPlayingSession? = null
+    var commands = MPRemoteCommandCenter.sharedCommandCenter()
+    fun lockTransport(locked: Boolean) =
+        listOf(commands.nextTrackCommand, commands.previousTrackCommand, commands.changePlaybackPositionCommand)
+            .forEach { it.setEnabled(!locked) }
     fun MPRemoteCommand.addTransportHandler(action: (MPRemoteCommandEvent?) -> Unit) {
         addTargetWithHandler { event ->
             if (liveLocked.value) {
@@ -87,50 +90,88 @@ fun connectIosMediaSession(
             }
         }
     }
-    commands.playCommand.addTargetWithHandler { _ ->
-        scope.launch { player.play() }
-        MPRemoteCommandHandlerStatusSuccess
+    fun MPRemoteCommand.addHandler(action: () -> Unit) {
+        setEnabled(true)
+        addTargetWithHandler { _ ->
+            scope.launch { action() }
+            MPRemoteCommandHandlerStatusSuccess
+        }
     }
-    commands.pauseCommand.addTargetWithHandler { _ ->
-        scope.launch { player.pause() }
-        MPRemoteCommandHandlerStatusSuccess
+    fun hookCommands() {
+        commands.playCommand.addHandler { player.play() }
+        commands.pauseCommand.addHandler { player.pause() }
+        commands.togglePlayPauseCommand.addHandler { player.togglePlay() }
+        commands.nextTrackCommand.addTransportHandler { _ ->
+            scope.launch { transport.skipNext() }
+        }
+        commands.previousTrackCommand.addTransportHandler { _ ->
+            scope.launch { transport.skipPrev() }
+        }
+        commands.changePlaybackPositionCommand.addTransportHandler { event ->
+            val seconds = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime ?: 0.0
+            scope.launch { transport.seekTo((seconds * 1000.0).toLong()) }
+        }
+        lockTransport(liveLocked.value)
+        logger?.log(Logger.Level.INFO, "media commands hooked session=${session != null}")
     }
-    commands.togglePlayPauseCommand.addTargetWithHandler { _ ->
-        scope.launch { player.togglePlay() }
-        MPRemoteCommandHandlerStatusSuccess
+    fun signUp() {
+        if (NSClassFromString("MPNowPlayingSession") != null) {
+            session = MPNowPlayingSession(players = listOf(silence.player)).apply { automaticallyPublishesNowPlayingInfo = false }
+            commands = session!!.remoteCommandCenter
+        } else {
+            UIApplication.sharedApplication.beginReceivingRemoteControlEvents()
+        }
+        hookCommands()
     }
-    commands.nextTrackCommand.addTransportHandler { _ ->
-        scope.launch { transport.skipNext() }
-    }
-    commands.previousTrackCommand.addTransportHandler { _ ->
-        scope.launch { transport.skipPrev() }
-    }
-    commands.changePlaybackPositionCommand.addTransportHandler { event ->
-        val seconds = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime ?: 0.0
-        scope.launch { transport.seekTo((seconds * 1000.0).toLong()) }
-    }
-    UIApplication.sharedApplication.beginReceivingRemoteControlEvents()
-    logger?.log(Logger.Level.INFO, "MPRemoteCommandCenter hooked")
+    signUp()
+    scope.launch(start = CoroutineStart.UNDISPATCHED) { liveLocked.collect { lockTransport(it) } }
 
     scope.launch {
         val playhead = SystemPlayhead { (NSDate().timeIntervalSince1970 * 1000.0).toLong() }
         var artUrl: String? = null
         var art: MPMediaItemArtwork? = null
         var shown: SystemPlayback? = null
+        var refusals = 0
+        fun center() = session?.nowPlayingInfoCenter ?: MPNowPlayingInfoCenter.defaultCenter()
+        // iOS may refuse a session: the card then goes the older way, as before iOS 16.
+        fun onAsked(asked: MPNowPlayingSession, active: Boolean) {
+            if (session !== asked) return
+            if (active) {
+                refusals = 0
+                return
+            }
+            logger?.debug { "iOS refused the session can=${asked.canBecomeActive} sounds=${player.status.value.sounds()}" }
+            if (!player.status.value.sounds() || ++refusals < REFUSALS) return
+            logger?.log(Logger.Level.WARN, "card shown without a session")
+            center().nowPlayingInfo = null
+            session = null
+            commands = MPRemoteCommandCenter.sharedCommandCenter()
+            hookCommands()
+            UIApplication.sharedApplication.beginReceivingRemoteControlEvents()
+            shown?.let { publish(center(), it, art) }
+        }
         fun show(state: SystemPlayback) {
             val before = shown
             if (before == null || before.playing != state.playing || before.item != state.item || (before.rate == 0f) != (state.rate == 0f)) {
-                logger?.debug { "card playing=${state.playing} rate=${state.rate} item=${state.item != null} sameSong=${before?.item == state.item}" }
+                logger?.debug { "card playing=${state.playing} rate=${state.rate} item=${state.item != null} sameSong=${before?.item == state.item} session=${session?.active}" }
             }
             shown = state
-            publish(state, art)
-        }
-        IosMediaCard.renew = { fresh ->
-            playhead.again()?.let { state ->
-                if (fresh) MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = null
-                UIApplication.sharedApplication.beginReceivingRemoteControlEvents()
-                show(state)
+            publish(center(), state, art)
+            val asked = session
+            if (asked != null && state.playing && !asked.active) {
+                asked.becomeActiveIfPossibleWithCompletion { active -> scope.launch { onAsked(asked, active) } }
             }
+        }
+        IosMediaCard.describe = { "${center().nowPlayingInfo?.size ?: 0} session=${session?.active} can=${session?.canBecomeActive} silent=${silence.player.rate}" }
+        IosMediaCard.renew = { fresh ->
+            if (fresh) {
+                silence.rebuild()
+                if (session != null) signUp()
+            } else {
+                silence.keep()
+            }
+            if (session == null) UIApplication.sharedApplication.beginReceivingRemoteControlEvents()
+            playhead.again()?.let { show(it) }
         }
         val engineSpeed = combine(player.config, player.rateLocked) { config, locked -> if (locked) 1f else config.speed }
         combine(player.status, player.queue, player.progress, engineSpeed) { status, queue, progress, speed ->
@@ -173,8 +214,7 @@ private suspend fun loadArtwork(loader: ImageLoader, url: String, logger: Logger
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun publish(state: SystemPlayback, artwork: MPMediaItemArtwork?) {
-    val center = MPNowPlayingInfoCenter.defaultCenter()
+private fun publish(center: MPNowPlayingInfoCenter, state: SystemPlayback, artwork: MPMediaItemArtwork?) {
     val item = state.item
     if (item == null) {
         center.nowPlayingInfo = null
@@ -205,6 +245,9 @@ private fun UIImage.square(): UIImage {
     val cropped = CGImageCreateWithImageInRect(source, CGRectMake((width - side) / 2, (height - side) / 2, side, side)) ?: return this
     return UIImage.imageWithCGImage(cropped).also { CGImageRelease(cropped) }
 }
+
+/** Refused this often while a song sounds, iOS will not have the session. */
+private const val REFUSALS = 3
 
 /** The lock screen can fill the phone's width with it. */
 private const val ARTWORK_MAX_PX = 1200

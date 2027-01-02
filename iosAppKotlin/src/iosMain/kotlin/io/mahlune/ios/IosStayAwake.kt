@@ -9,28 +9,28 @@ import kmpcommon.log.Logger
 import kmpcommon.log.debug
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import platform.AVFAudio.AVAudioPlayer
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplication
-import platform.UIKit.UIApplicationDidBecomeActiveNotification
-import platform.UIKit.UIApplicationDidEnterBackgroundNotification
-import platform.UIKit.UIApplicationState
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIBackgroundTaskInvalid
 import projectcommon.error.runSuspendCatching
 
 /**
- * Keeps the app awake behind a locked screen for what it still has to do. The next song of a queue: silence plays until
- * it does, in the music's own session, as iOS puts a silent app to sleep. Not in the open app, which needs none: there
- * the first sound iOS hears must be the song, for the app to become the phone's player. And downloads: iOS grants them some seconds;
+ * Keeps the app awake behind a locked screen for what it still has to do. The next song of a queue: [silence] plays under the
+ * music and on until it does, as iOS puts a silent app to sleep. And downloads: iOS grants them some seconds;
  * those cut short go on when the app is back. Runs for the life of the app, on the main thread.
  */
 @OptIn(ExperimentalForeignApi::class)
 internal class IosStayAwake(
     private val player: Player,
+    private val silence: IosSilentPlayer,
     /** A failed song is still to be tried again. */
     private val recovering: Flow<Boolean>,
     private val downloads: DownloadService,
@@ -38,7 +38,6 @@ internal class IosStayAwake(
     private val scope: CoroutineScope,
     private val log: Logger,
 ) {
-    private var silence: AVAudioPlayer? = null
     private var awaitingSound = false
     private var downloading = false
     private var task = UIBackgroundTaskInvalid
@@ -48,8 +47,16 @@ internal class IosStayAwake(
             awaitsSound(player.status, recovering).collect { on ->
                 awaitingSound = on
                 hold()
-                updateSilence()
             }
+        }
+        scope.launch {
+            combine(player.status, awaitsSound(player.status, recovering)) { now, awaiting -> awaiting || now.sounds() }
+                .distinctUntilChanged()
+                .collectLatest { on ->
+                    // A song's end and the wait for the next one are told one after the other.
+                    if (!on) delay(SETTLE_MS)
+                    silence.set(on)
+                }
         }
         scope.launch {
             downloads.working().collect { on ->
@@ -63,30 +70,12 @@ internal class IosStayAwake(
             hold()
             carryOn()
         }
-        NSNotificationCenter.defaultCenter.addObserverForName(
-            UIApplicationDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue,
-        ) { _ -> updateSilence() }
-        // On entering the foreground the app still counts as behind.
-        NSNotificationCenter.defaultCenter.addObserverForName(
-            UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue,
-        ) { _ -> updateSilence() }
         carryOn()
     }
 
     private fun carryOn() {
         scope.launch {
             runSuspendCatching { interrupted.carryOn() }.onFailure { log.captureError(it, "interrupted downloads not resumed") }
-        }
-    }
-
-    private fun updateSilence() {
-        val on = awaitingSound && UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground
-        if (on == (silence != null)) return
-        log.debug { "silence while waiting for sound on=$on" }
-        silence?.stop()
-        silence = if (!on) null else AVAudioPlayer(silentWav(), null).apply {
-            numberOfLoops = -1
-            play()
         }
     }
 
@@ -111,5 +100,9 @@ internal class IosStayAwake(
         if (held == UIBackgroundTaskInvalid) return
         task = UIBackgroundTaskInvalid
         UIApplication.sharedApplication.endBackgroundTask(held)
+    }
+
+    private companion object {
+        const val SETTLE_MS = 300L
     }
 }

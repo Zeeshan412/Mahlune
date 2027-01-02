@@ -452,13 +452,14 @@ private suspend fun buildIosGraph(container: UIView): AppGraph {
     ) { modifier -> IosMseVideo(mseHole, msePlayer, modifier) }
     // Not the screen's scope: both work on with the phone locked, when nothing is drawn.
     val background = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    connectIosMediaSession(graph.player, graph.transport, background, graph.ymixLocked, graph.logger?.fork("now-playing"), graph.imageLoader)
+    val silence = IosSilentPlayer(rootLogger.fork("silence"))
+    connectIosMediaSession(graph.player, graph.transport, background, graph.ymixLocked, silence, graph.logger?.fork("now-playing"), graph.imageLoader)
     background.launch {
         runSuspendCatching { graph.restoreLastQueue(library::currentUri) }
             .onFailure { rootLogger.fork("play-again").captureError(it, "last queue not restored") }
     }
     IosSoundInterruptions(graph.localPlayer, settings, background, rootLogger.fork("calls")).also { IosSoundInterruptions.current = it }.start()
-    IosStayAwake(graph.localPlayer, graph.playback.recovering, downloads, InterruptedDownloads(downloads, settings), background, rootLogger.fork("awake")).start()
+    IosStayAwake(graph.localPlayer, silence, graph.playback.recovering, downloads, InterruptedDownloads(downloads, settings), background, rootLogger.fork("awake")).start()
     IosPipHost.hole = mseHole
     IosPipHost.pip = graph.pip
     IosPipHost.player = player
