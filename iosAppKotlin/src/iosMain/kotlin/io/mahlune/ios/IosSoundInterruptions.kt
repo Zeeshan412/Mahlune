@@ -11,7 +11,7 @@ import io.mahlune.settings.flow
 import io.mahlune.ui.SoundInterruptions
 import io.mahlune.ui.SoundInterruptions.Cause
 import kmpcommon.log.Logger
-import kmpcommon.log.debug
+import kmpcommon.log.info
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
@@ -76,14 +76,20 @@ internal class IosSoundInterruptions(
     private val callDelegate = object : NSObject(), CXCallObserverDelegateProtocol {
         override fun callObserver(callObserver: CXCallObserver, callChanged: CXCall) {
             val inCall = callObserver.calls.any { (it as? CXCall)?.hasEnded() == false }
-            log.debug { "call inCall=$inCall" }
+            log.info("call inCall=$inCall")
             if (inCall) policy.begin(Cause.Call) else policy.end(Cause.Call)
         }
     }
     private var silence: AVAudioPlayer? = null
 
+    /** Taken every second while iOS refuses it: logged once. */
+    private var lastTold = ""
+
     /** iOS took the sound session away, or would not give it back. */
     private var lost = false
+
+    /** Another app had the sound: iOS made that one its player, and takes ours back only as at the app's start. */
+    private var overtaken = false
 
     /**
      * iOS shows the lock screen's and Dynamic Island's player only for an app whose sound starts in an ordinary music
@@ -107,7 +113,7 @@ internal class IosSoundInterruptions(
             takeSound()
         } else {
             val claimed = session.setActive(true, error = null)
-            log.debug { "claimed $why ok=$claimed ${describe()}" }
+            log.info("claimed $why ok=$claimed ${describe()}")
         }
         IosMediaCard.renew?.invoke(false)
     }
@@ -128,7 +134,7 @@ internal class IosSoundInterruptions(
     private fun observeApp(name: String?, what: String, handler: () -> Unit = {}) {
         NSNotificationCenter.defaultCenter.addObserverForName(name, null, NSOperationQueue.mainQueue) { _ ->
             handler()
-            log.debug { "$what ${describe()}" }
+            log.info("$what ${describe()}")
             IosMediaCard.renew?.invoke(false)
         }
     }
@@ -142,18 +148,19 @@ internal class IosSoundInterruptions(
         observe(AVAudioSessionInterruptionNotification) { info ->
             if (info.number(AVAudioSessionInterruptionTypeKey) == AVAudioSessionInterruptionTypeBegan.toLong()) {
                 lost = true
+                overtaken = true
                 // Reported late, on waking up: nothing is interrupted now.
                 if (info.number(AVAudioSessionInterruptionWasSuspendedKey) == 1L) return@observe
-                log.debug { "interrupted" }
+                log.info("interrupted")
                 policy.begin(Cause.System)
             } else {
                 val mayResume = (info.number(AVAudioSessionInterruptionOptionKey) ?: 0L) and AVAudioSessionInterruptionOptionShouldResume.toLong() != 0L
-                log.debug { "interruption over mayResume=$mayResume" }
+                log.info("interruption over mayResume=$mayResume")
                 policy.end(Cause.System, mayResume)
             }
         }
         observe(AVAudioSessionRouteChangeNotification) { info ->
-            log.debug { "route changed reason=${info.number(AVAudioSessionRouteChangeReasonKey)}" }
+            log.info("route changed reason=${info.number(AVAudioSessionRouteChangeReasonKey)}")
             val gone = info.number(AVAudioSessionRouteChangeReasonKey) == AVAudioSessionRouteChangeReasonOldDeviceUnavailable.toLong()
             val onSpeaker = session.currentRoute.outputs.any { (it as? AVAudioSessionPortDescription)?.portType == AVAudioSessionPortBuiltInSpeaker }
             if (gone && onSpeaker) policy.onHeadphonesGone()
@@ -178,7 +185,7 @@ internal class IosSoundInterruptions(
             if (policy.playsAlone && silence == null && !hasMusicSession()) takeSound()
             if (session.secondaryAudioShouldBeSilencedHint) {
                 if (++seen == 2) {
-                    log.debug { "another app holds the sound" }
+                    log.info("another app holds the sound")
                     policy.begin(Cause.OtherSound)
                 }
             } else {
@@ -197,12 +204,12 @@ internal class IosSoundInterruptions(
     private fun Map<Any?, *>.number(key: String?): Long? = (this[key] as? NSNumber)?.longLongValue ?: (this[key] as? Number)?.toLong()
 
     override fun pause() {
-        log.debug { "pause" }
+        log.info("pause")
         player.pause()
     }
 
     override fun resume() {
-        log.debug { "resume" }
+        log.info("resume")
         takeSound()
         player.play()
     }
@@ -219,11 +226,12 @@ internal class IosSoundInterruptions(
             return
         }
         if (silence != null) return
-        log.debug { "silence under the other sound" }
+        overtaken = true
         session.setCategory(AVAudioSessionCategoryPlayback, AVAudioSessionCategoryOptionMixWithOthers, null)
         silence = AVAudioPlayer(silentWav(), null).apply {
             numberOfLoops = -1
-            play()
+            val plays = play()
+            log.info("silence under the other sound plays=$plays")
         }
     }
 
@@ -231,7 +239,14 @@ internal class IosSoundInterruptions(
     private fun takeSound() {
         session.setCategory(AVAudioSessionCategoryPlayback, error = null)
         lost = !session.setActive(true, error = null)
-        log.debug { "took the sound ${describe()}" }
+        val again = overtaken && !lost
+        if (again) {
+            overtaken = false
+            IosMediaCard.renew?.invoke(true)
+        }
+        val told = "took the sound again=$again lost=$lost"
+        if (told != lastTold || again) log.info("$told ${describe()}")
+        lastTold = told
     }
 
     companion object {

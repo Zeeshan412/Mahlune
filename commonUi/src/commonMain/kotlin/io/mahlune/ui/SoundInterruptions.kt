@@ -24,7 +24,10 @@ class SoundInterruptions(
 
         fun setQuiet(quiet: Boolean)
 
-        /** While [on] the app has to stay awake to notice the end: iOS suspends a silent one. */
+        /**
+         * While [on] the app has to stay awake to notice the end: iOS suspends a silent one. Not for [Cause.System] alone:
+         * iOS wakes the app at that end itself, and holding on to the sound meanwhile costs it the lock screen's player.
+         */
         fun stayAwake(on: Boolean)
     }
 
@@ -75,11 +78,15 @@ class SoundInterruptions(
             }
             return
         }
-        // Already paused for this: another report of the same call.
-        if (!wasPlaying || owed) return
+        if (owed) {
+            // Already paused for this: another report of the same call, whose end iOS may not tell.
+            if (cause == Cause.Call) actions.stayAwake(true)
+            return
+        }
+        if (!wasPlaying) return
         owed = mode() != AppSettings.AUDIO_FOCUS_STOP
         actions.pause()
-        if (owed) actions.stayAwake(true)
+        if (owed && cause != Cause.System) actions.stayAwake(true)
     }
 
     /** [mayResume] false: iOS says the other app's sound was no passing interruption. */

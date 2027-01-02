@@ -65,6 +65,26 @@ class SoundInterruptionsTest {
     }
 
     @Test
+    fun anotherAppsSoundIsWaitedOutAsleep() = phone {
+        it.calls.begin(Cause.System)
+        assertEquals(false, it.awake)
+        pass(540_000)
+        it.calls.end(Cause.System)
+        pass(1_000)
+        assertEquals(listOf("pause", "resume"), it.log)
+    }
+
+    @Test
+    fun aCallReportedAfterIosKeepsTheAppAwake() = phone {
+        it.calls.begin(Cause.System)
+        it.calls.begin(Cause.Call)
+        assertEquals(true, it.awake)
+        it.calls.end(Cause.Call)
+        pass(3_000)
+        assertEquals(false, it.awake)
+    }
+
+    @Test
     fun resumesWhenThePlayerStoppedBeforeTheReport() = phone {
         it.calls.onPlaying(false)
         pass(1_000)

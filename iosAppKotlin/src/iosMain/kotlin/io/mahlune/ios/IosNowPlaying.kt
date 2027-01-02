@@ -8,6 +8,7 @@ import io.mahlune.ui.SystemPlayhead
 import io.mahlune.ui.artImageRequest
 import kmpcommon.log.Logger
 import kmpcommon.log.debug
+import kmpcommon.log.info
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -49,7 +50,10 @@ import platform.UIKit.beginReceivingRemoteControlEvents
 
 /** Signs the app up as the phone's player again: see [IosSoundInterruptions]. Main thread. */
 internal object IosMediaCard {
-    /** Shows the song anew; [fresh] also signs up anew, after iOS restarted its sound. Null until there is a player. */
+    /**
+     * Shows the song anew; [fresh] also signs up anew, as at the app's start: after iOS restarted its sound or had
+     * another app for its player. Null until there is a player.
+     */
     var renew: ((fresh: Boolean) -> Unit)? = null
 
     /** For the log. */
@@ -114,6 +118,10 @@ internal fun connectIosMediaSession(
         lockTransport(liveLocked.value)
         logger?.log(Logger.Level.INFO, "media commands hooked session=${session != null}")
     }
+    fun unhookCommands() = listOf(
+        commands.playCommand, commands.pauseCommand, commands.togglePlayPauseCommand,
+        commands.nextTrackCommand, commands.previousTrackCommand, commands.changePlaybackPositionCommand,
+    ).forEach { it.removeTarget(null) }
     fun signUp() {
         if (NSClassFromString("MPNowPlayingSession") != null) {
             session = MPNowPlayingSession(players = listOf(silence.player)).apply { automaticallyPublishesNowPlayingInfo = false }
@@ -136,11 +144,11 @@ internal fun connectIosMediaSession(
         // iOS may refuse a session: the card then goes the older way, as before iOS 16.
         fun onAsked(asked: MPNowPlayingSession, active: Boolean) {
             if (session !== asked) return
+            logger?.info("asked for the card active=$active can=${asked.canBecomeActive} sounds=${player.status.value.sounds()}")
             if (active) {
                 refusals = 0
                 return
             }
-            logger?.debug { "iOS refused the session can=${asked.canBecomeActive} sounds=${player.status.value.sounds()}" }
             if (!player.status.value.sounds() || ++refusals < REFUSALS) return
             logger?.log(Logger.Level.WARN, "card shown without a session")
             center().nowPlayingInfo = null
@@ -153,7 +161,7 @@ internal fun connectIosMediaSession(
         fun show(state: SystemPlayback) {
             val before = shown
             if (before == null || before.playing != state.playing || before.item != state.item || (before.rate == 0f) != (state.rate == 0f)) {
-                logger?.debug { "card playing=${state.playing} rate=${state.rate} item=${state.item != null} sameSong=${before?.item == state.item} session=${session?.active}" }
+                logger?.info("card playing=${state.playing} rate=${state.rate} item=${state.item != null} sameSong=${before?.item == state.item} session=${session?.active}")
             }
             shown = state
             publish(center(), state, art)
@@ -165,8 +173,10 @@ internal fun connectIosMediaSession(
         IosMediaCard.describe = { "${center().nowPlayingInfo?.size ?: 0} session=${session?.active} can=${session?.canBecomeActive} silent=${silence.player.rate}" }
         IosMediaCard.renew = { fresh ->
             if (fresh) {
+                unhookCommands()
                 silence.rebuild()
-                if (session != null) signUp()
+                refusals = 0
+                signUp()
             } else {
                 silence.keep()
             }

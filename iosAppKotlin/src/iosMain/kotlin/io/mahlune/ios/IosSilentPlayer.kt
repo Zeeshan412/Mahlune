@@ -1,7 +1,7 @@
 package io.mahlune.ios
 
 import kmpcommon.log.Logger
-import kmpcommon.log.debug
+import kmpcommon.log.info
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerLooper
@@ -33,7 +33,7 @@ internal class IosSilentPlayer(private val log: Logger) {
     fun set(on: Boolean) {
         if (wanted == on) return
         wanted = on
-        log.debug { "silence under the music on=$on" }
+        log.info("silence under the music on=$on")
         if (on) player.play() else player.pause()
     }
 
