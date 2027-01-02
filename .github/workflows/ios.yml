@@ -62,8 +62,20 @@ jobs:
           if-no-files-found: error
 
   ios:
+    name: ios ${{ matrix.variant }}
     needs: ffmpeg-ios
     runs-on: macos-26
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: as-now
+            props: ''
+          - variant: heap-3g
+            props: 'org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8'
+          - variant: release-cache
+            props: "kotlin.native.binary.enableReleaseBinaryCache=true\nkotlin.internal.native.enableReleaseBinaryCache=true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -86,11 +98,37 @@ jobs:
         with:
           cache-disabled: true
 
+      - name: Settings of this variant
+        env:
+          PROPS: ${{ matrix.props }}
+        run: |
+          mkdir -p ~/.gradle
+          printf '\n%b\n' "$PROPS" >> ~/.gradle/gradle.properties
+          cat ~/.gradle/gradle.properties
+          sysctl hw.memsize hw.ncpu
       - name: Build the app
         working-directory: app/iosApp
-        run: >-
-          xcodebuild -project iosApp.xcodeproj -target iosApp -configuration Release
-          -sdk iphoneos -arch arm64 build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+        run: |
+          set -o pipefail
+          (while true; do
+            echo "== $(date -u +%T) $(sysctl -n vm.swapusage)"
+            vm_stat | grep -E 'Pages free|compressor|Swapouts|Swapins' | tr -s ' ' | tr '\n' ';'; echo
+            ps -Ao rss,pcpu,time,comm -m | head -4
+            p=$(pgrep -f GradleDaemon | head -1)
+            [ -n "$p" ] && "$JAVA_HOME/bin/jstat" -gcutil "$p" || true
+            sleep 30
+          done) > "$RUNNER_TEMP/memory.log" 2>&1 &
+          m=$!
+          trap 'kill $m' EXIT
+          xcodebuild -project iosApp.xcodeproj -target iosApp -configuration Release \
+            -sdk iphoneos -arch arm64 build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | tee "$RUNNER_TEMP/build.log"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: measured-${{ matrix.variant }}
+          path: |
+            ${{ runner.temp }}/memory.log
+            ${{ runner.temp }}/build.log
 
       - name: Pack the ipa
         run: |
@@ -121,79 +159,8 @@ jobs:
           cat dist/ios-app.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ios-ipa
+          name: ios-ipa-${{ matrix.variant }}
           path: |
             dist/Mahlune.ipa
             dist/ios-app.json
           if-no-files-found: error
-
-  # A public release with the ipa and source.json, the SideStore source. The source's address never changes:
-  # releases/latest/download/source.json. The app reads the same file to offer the update.
-  publish:
-    if: inputs.publish
-    needs: ios
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: ios-ipa
-          path: dist
-      - name: Write the SideStore source
-        env:
-          NOTES: ${{ inputs.notes }}
-        run: |
-          set -euo pipefail
-          mkdir release
-          python3 - <<'EOF'
-          import datetime, hashlib, json, os, shutil
-          app = json.load(open("dist/ios-app.json"))
-          repo, sha, version = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"], app["version"]
-          tag, ipa = f"ios-{version}", f"Mahlune-{version}-ios.ipa"
-          shutil.copy("dist/Mahlune.ipa", f"release/{ipa}")
-          data = open(f"release/{ipa}", "rb").read()
-          icon = f"https://raw.githubusercontent.com/{repo}/{sha}/iosApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
-          notes = os.environ["NOTES"].strip()
-          source = {
-              "name": "Mahlune",
-              "subtitle": "Music and videos, plus your own library",
-              "description": "A free music app, for installing with SideStore.",
-              "iconURL": icon,
-              "website": f"https://github.com/{repo}",
-              "apps": [{
-                  "name": "Mahlune",
-                  "bundleIdentifier": app["bundleIdentifier"],
-                  "developerName": repo.split("/")[0],
-                  "subtitle": "Music and videos, plus your own library",
-                  "localizedDescription": "A free, open-source music app.",
-                  "iconURL": icon,
-                  "versions": [{
-                      "version": version,
-                      "buildVersion": app["buildVersion"],
-                      "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
-                      "localizedDescription": notes,
-                      "downloadURL": f"https://github.com/{repo}/releases/download/{tag}/{ipa}",
-                      "size": len(data),
-                      "sha256": hashlib.sha256(data).hexdigest(),
-                      "minOSVersion": app["minOSVersion"],
-                  }],
-                  "appPermissions": {"entitlements": [], "privacy": app["privacy"]},
-              }],
-          }
-          json.dump(source, open("release/source.json", "w"), indent=2)
-          with open("notes.md", "w") as f:
-              f.write(f"{notes}\n\nInstall it with SideStore.\n\n"
-                      f"Source code: https://github.com/{repo}/tree/{sha} · "
-                      f"[Licence](https://github.com/{repo}/blob/{sha}/LICENSE) · "
-                      f"[Notices](https://github.com/{repo}/blob/{sha}/NOTICE)\n")
-          open(os.environ["GITHUB_ENV"], "a").write(f"TAG={tag}\nVERSION={version}\n")
-          EOF
-          cat release/source.json
-      # An existing tag fails here: a version is published once, so an update always has a higher number.
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "Mahlune $VERSION" --notes-file notes.md --latest
